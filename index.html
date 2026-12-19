@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solmayan buket</title>
+<meta name="claude:search" content="Telefonda açılan kısa, etkileşimli bir sürpriz sayfası. Ziyaretçi birkaç şakacı soruyu yanıtlar, yanlış seçenekler parmağın altından kaçar; ardından müzik eşliğinde gece gökyüzünde dolunayın önünde karakterlerden oluşan bir sakura buketi açar. ASCII sanatı tarzında, yaprakların uçuştuğu animasyonlu bir çiçek hediyesi.">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;background:#000;color:#f3e9ee;overflow:hidden;overscroll-behavior:none}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:env(safe-area-inset-top)}
+#art,#scene{display:block;flex:none}
+#code{flex:1 1 auto;width:100%;max-width:560px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:4px 14px calc(12px + env(safe-area-inset-bottom));font:10.5px/1.5 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;color:#d4d4dc;opacity:0;transition:opacity 1.5s;-webkit-mask-image:linear-gradient(transparent,#000 35%);mask-image:linear-gradient(transparent,#000 35%)}
+#code.on{opacity:.9}
+.ln{display:grid;grid-template-columns:3.4em minmax(0,1fr)}
+.ln i{font-style:normal;color:#4b4b57}
+.ln b{font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}
+.k{color:#82aaff}.n{color:#f7a07c}.s{color:#c3e88d}.c{color:#5f6672}.f{color:#ffcf8f}
+.cur{display:inline-block;width:.62em;height:1.15em;background:#ececf2;vertical-align:-.22em;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+#ui{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));background:radial-gradient(120% 75% at 50% 35%,rgba(0,0,0,.25),rgba(0,0,0,.82));transition:opacity 1.1s}
+#ui.gone{opacity:0;pointer-events:none}
+.card{width:min(100%,370px);padding:32px 22px 26px;border-radius:24px;background:rgba(22,14,24,.6);border:1px solid rgba(244,182,198,.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.65);transition:opacity .4s,transform .4s}
+.card.out{opacity:0;transform:translateY(12px) scale(.97)}
+h1{font:italic 600 42px/1.05 "Cormorant Garamond",Georgia,serif;color:#fde4ec;margin-bottom:12px}
+.card p{font-size:17px;color:#dccbd3;margin:0 auto 24px;max-width:30ch}
+.card p.big{font-size:19px;line-height:1.45;color:#f6e6ec;margin-top:4px}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.b{min-width:124px;min-height:50px;padding:0 24px;border-radius:999px;font:600 17px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;border:1px solid rgba(244,182,198,.6);background:rgba(244,182,198,.08);color:#fde4ec;cursor:pointer;touch-action:manipulation}
+.b.p{background:#f4b6c6;color:#2b0f1a;border-color:#f4b6c6}
+.b:focus-visible,#ctl button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.b.loose{position:fixed;z-index:30;transition:left .4s cubic-bezier(.3,1.45,.5,1),top .4s cubic-bezier(.3,1.45,.5,1),transform .4s}
+.wig{animation:wig .45s}
+@keyframes wig{25%{rotate:-12deg}50%{rotate:9deg}75%{rotate:-4deg}}
+#ctl{position:fixed;z-index:5;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;gap:6px;opacity:0;pointer-events:none;transition:opacity 1s}
+#ctl.on{opacity:.5;pointer-events:auto}
+#ctl button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.07);color:#fff;display:grid;place-items:center;cursor:pointer}
+#ctl button[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.b.loose{transition:none}.wig{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="art" aria-label="Dolunayın önünde açan sakura buketi"></canvas>
+  <div id="code" aria-hidden="true"></div>
+</div>
+<div id="ctl">
+  <button id="again" hidden aria-label="Baştan oynat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+  <button id="mute" aria-label="Sesi kapat"><svg id="mIco" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+</div>
+<div id="ui"><div class="card" id="card"></div></div>
+
+<script>
+{
+/* ---------- yardımcılar ---------- */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const backOut = t => { const c = 1.6; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+
+/* ---------- sahne düzeni (mantıksal 1000 x 1250) ---------- */
+const LW = 1000, LH = 1250, TIE = { x: 500, y: 995 }, CEN = { x: 500, y: 540 };
+const MOON = { x: 400, y: 290, r: 225 };
+
+/* ---------- çiçek yaprağı geometrisi ---------- */
+function petalPath(x, L, w) {
+  x.beginPath();
+  x.moveTo(0, 0);
+  x.bezierCurveTo(-.62 * L * w, -.28 * L, -.58 * L * w, -.98 * L, -.15 * L * w, -L);
+  x.lineTo(0, -.85 * L);
+  x.lineTo(.15 * L * w, -L);
+  x.bezierCurveTo(.58 * L * w, -.98 * L, .62 * L * w, -.28 * L, 0, 0);
+  x.closePath();
+}
+
+function makeFlowerSprite(open, tone) {
+  const c = mk(160, 160), x = c.getContext('2d');
+  x.translate(80, 80);
+  const L = 72 * (.5 + .5 * open), w = .55 + .45 * open;
+  for (let i = 0; i < 5; i++) {
+    x.save();
+    x.rotate(i * TAU / 5 + .3);
+    petalPath(x, L, w);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, L);
+    g.addColorStop(0, '#6a1230');
+    g.addColorStop(.24, '#b2465f');
+    g.addColorStop(.58, '#e096a8');
+    g.addColorStop(.9, '#f3c9d3');
+    g.addColorStop(1, '#e9b2c0');
+    x.fillStyle = g; x.fill();
+    x.lineWidth = 2.6; x.strokeStyle = 'rgba(80,16,40,.85)'; x.stroke();
+    x.lineWidth = 1; x.strokeStyle = 'rgba(140,34,64,.45)';
+    for (const v of [-.16, 0, .16]) { x.beginPath(); x.moveTo(0, -L * .12); x.quadraticCurveTo(v * L * .5, -L * .45, v * L, -L * .78); x.stroke(); }
+    x.restore();
+  }
+  x.fillStyle = '#6a1229'; x.beginPath(); x.arc(0, 0, 9, 0, TAU); x.fill();
+  const R = mulberry32(3);
+  for (let i = 0; i < 12; i++) {
+    const a = i * TAU / 12 + R() * .3, r = 13 + R() * 7;
+    x.strokeStyle = '#c23a5c'; x.lineWidth = 1.4;
+    x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); x.stroke();
+    x.fillStyle = '#f6d98a'; x.beginPath(); x.arc(Math.cos(a) * r, Math.sin(a) * r, 2, 0, TAU); x.fill();
+  }
+  if (tone < 1) {
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = `rgba(18,4,14,${1 - tone})`; x.fillRect(0, 0, 160, 160);
+  }
+  return c;
+}
+
+function makePetalSprite() {
+  const c = mk(64, 64), x = c.getContext('2d');
+  x.translate(32, 60);
+  petalPath(x, 56, .9);
+  const g = x.createLinearGradient(0, 0, 0, -56);
+  g.addColorStop(0, '#d47891'); g.addColorStop(.45, '#f2bccb'); g.addColorStop(1, '#fde8ee');
+  x.fillStyle = g; x.fill();
+  x.strokeStyle = 'rgba(130,40,70,.45)'; x.lineWidth = 1.5; x.stroke();
+  return c;
+}
+
+function makeLeafSprite() {
+  const c = mk(64, 140), x = c.getContext('2d');
+  x.translate(32, 136);
+  x.beginPath(); x.moveTo(0, 0);
+  x.bezierCurveTo(-30, -40, -24, -100, 0, -130);
+  x.bezierCurveTo(24, -100, 30, -40, 0, 0);
+  const g = x.createLinearGradient(-20, 0, 20, -130);
+  g.addColorStop(0, '#3b3020'); g.addColorStop(.6, '#6e5b3c'); g.addColorStop(1, '#8a7650');
+  x.fillStyle = g; x.fill();
+  x.strokeStyle = 'rgba(30,24,14,.7)'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -122); x.stroke();
+  return c;
+}
+
+/* ---------- ay ---------- */
+function drawMoon(x, R) {
+  const halo = x.createRadialGradient(0, 0, R * .9, 0, 0, R * 1.75);
+  halo.addColorStop(0, 'rgba(210,190,170,.16)'); halo.addColorStop(1, 'rgba(210,190,170,0)');
+  x.fillStyle = halo; x.beginPath(); x.arc(0, 0, R * 1.75, 0, TAU); x.fill();
+  x.save();
+  x.beginPath(); x.arc(0, 0, R, 0, TAU); x.clip();
+  const g = x.createRadialGradient(-R * .35, -R * .35, R * .1, 0, 0, R * 1.05);
+  g.addColorStop(0, '#dcd1c3'); g.addColorStop(.55, '#a99b8b'); g.addColorStop(1, '#5d5248');
+  x.fillStyle = g; x.fillRect(-R, -R, R * 2, R * 2);
+  const rnd = mulberry32(42);
+  for (let i = 0; i < 7; i++) {
+    x.fillStyle = `rgba(70,62,58,${.18 + rnd() * .18})`;
+    x.beginPath(); x.ellipse((rnd() - .5) * R * 1.3, (rnd() - .5) * R * 1.3, R * (.15 + rnd() * .25), R * (.1 + rnd() * .2), rnd() * 3, 0, TAU); x.fill();
+  }
+  for (let i = 0; i < 60; i++) {
+    const cx = (rnd() - .5) * R * 2, cy = (rnd() - .5) * R * 2, r = R * (.015 + rnd() ** 2 * .1);
+    x.fillStyle = `rgba(60,52,48,${.15 + rnd() * .25})`; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill();
+    x.strokeStyle = 'rgba(235,225,210,.18)'; x.lineWidth = r * .25; x.beginPath(); x.arc(cx - r * .15, cy - r * .15, r, 3.4, 5.6); x.stroke();
+  }
+  const sh = x.createRadialGradient(R * .45, R * .45, R * .2, R * .2, R * .2, R * 1.4);
+  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.55)');
+  x.fillStyle = sh; x.fillRect(-R, -R, R * 2, R * 2);
+  x.restore();
+}
+
+function makeCloud(seed) {
+  const c = mk(520, 200), x = c.getContext('2d'), rnd = mulberry32(seed);
+  for (let i = 0; i < 46; i++) {
+    const cx = 60 + rnd() * 400, cy = 100 + (rnd() - .5) * 60 * Math.sin((cx - 60) / 400 * Math.PI), r = 25 + rnd() * 45;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, 'rgba(150,140,150,.05)'); g.addColorStop(1, 'rgba(150,140,150,0)');
+    x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  return c;
+}
+
+/* ---------- ambalaj kağıdı ---------- */
+function drawWrapBack(x) {
+  const q = (a, b, c, t) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * c;
+  x.beginPath(); x.moveTo(478, 995); x.lineTo(232, 655);
+  x.quadraticCurveTo(500, 560, 768, 648); x.lineTo(522, 995); x.closePath();
+  x.fillStyle = 'rgba(220,225,255,.05)'; x.fill();
+  x.lineWidth = 1.3;
+  for (let i = 0; i <= 30; i++) {
+    const u = i / 30, rx = q(232, 500, 768, u), ry = q(655, 560, 648, u), bx = lerp(478, 522, u);
+    x.strokeStyle = `rgba(235,238,255,${.14 + .16 * Math.sin(u * 11) ** 2})`;
+    x.beginPath(); x.moveTo(bx, 995); x.quadraticCurveTo(lerp(bx, rx, .5) + (u - .5) * 60, lerp(995, ry, .5), rx, ry); x.stroke();
+  }
+}
+
+function drawWrapFront(x) {
+  const rim = [];
+  for (let i = 0; i <= 120; i++) {
+    const u = i / 120;
+    rim.push([285 + u * 430, 770 - 75 * (Math.abs(u - .5) * 2) ** 2 + 13 * Math.sin(u * Math.PI * 7)]);
+  }
+  x.beginPath(); x.moveTo(484, 1000);
+  for (const [px, py] of rim) x.lineTo(px, py);
+  x.lineTo(516, 1000); x.closePath();
+  const g = x.createLinearGradient(0, 700, 0, 1000);
+  g.addColorStop(0, 'rgba(235,240,255,.2)'); g.addColorStop(1, 'rgba(235,240,255,.07)');
+  x.fillStyle = g; x.fill();
+  for (let i = 0; i <= 52; i++) {
+    const u = i / 52, [rx, ry] = rim[Math.round(u * 120)], bx = lerp(484, 516, u);
+    x.lineWidth = 1 + (i % 5 === 0) * .8;
+    x.strokeStyle = `rgba(245,246,255,${.22 + .25 * Math.sin(u * 17 + 1) ** 2})`;
+    x.beginPath(); x.moveTo(bx, 1000); x.quadraticCurveTo(lerp(bx, rx, .55) - (u - .5) * 40, lerp(1000, ry, .5), rx, ry); x.stroke();
+  }
+  x.lineWidth = 2.2; x.strokeStyle = 'rgba(255,255,255,.72)';
+  x.beginPath(); rim.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); x.stroke();
+  x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,.55)';
+  x.beginPath(); x.moveTo(484, 1000); x.lineTo(...rim[0]); x.moveTo(516, 1000); x.lineTo(...rim[120]); x.stroke();
+  x.lineWidth = 14; x.strokeStyle = 'rgba(255,255,255,.05)';
+  x.beginPath(); x.moveTo(470, 980); x.quadraticCurveTo(400, 860, 360, 760); x.stroke();
+}
+
+/* ---------- kurdele ---------- */
+function drawRibbon(x) {
+  const base = '#6a52cf', light = '#bba8f6', dark = '#2e1f74';
+  const fillG = (a, b) => { const g = x.createLinearGradient(a[0], a[1], b[0], b[1]); g.addColorStop(0, dark); g.addColorStop(.45, base); g.addColorStop(.7, light); g.addColorStop(1, base); return g; };
+  // kuyruklar
+  for (const s of [-1, 1]) {
+    x.beginPath(); x.moveTo(s * 4, 6);
+    x.bezierCurveTo(s * 30, 60, s * 6, 110, s * 58, 175);
+    x.lineTo(s * 80, 160);
+    x.bezierCurveTo(s * 40, 110, s * 46, 60, s * 14, 4);
+    x.closePath(); x.fillStyle = fillG([0, 0], [s * 70, 170]); x.fill();
+    x.strokeStyle = 'rgba(20,14,60,.6)'; x.lineWidth = 2; x.stroke();
+  }
+  // bağ şeridi
+  x.fillStyle = fillG([-46, -10], [46, 10]);
+  x.beginPath(); x.roundRect ? x.roundRect(-46, -11, 92, 22, 6) : x.rect(-46, -11, 92, 22); x.fill();
+  // ilmekler
+  for (const s of [-1, 1]) {
+    x.beginPath(); x.moveTo(0, 0);
+    x.bezierCurveTo(s * 40, -70, s * 128, -78, s * 118, -14);
+    x.bezierCurveTo(s * 110, 34, s * 44, 22, 0, 0);
+    x.fillStyle = fillG([0, -60], [s * 120, 20]); x.fill();
+    x.strokeStyle = 'rgba(20,14,60,.65)'; x.lineWidth = 2.2; x.stroke();
+    x.beginPath(); x.moveTo(s * 14, -4);
+    x.bezierCurveTo(s * 44, -44, s * 96, -48, s * 94, -14);
+    x.bezierCurveTo(s * 88, 12, s * 50, 8, s * 14, -4);
+    x.fillStyle = 'rgba(30,22,90,.55)'; x.fill();
+    x.strokeStyle = 'rgba(200,192,255,.5)'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(s * 20, -16); x.quadraticCurveTo(s * 70, -64, s * 112, -30); x.stroke();
+  }
+  x.fillStyle = fillG([-16, -14], [16, 14]);
+  x.beginPath(); x.ellipse(0, 0, 18, 16, 0, 0, TAU); x.fill();
+  x.strokeStyle = 'rgba(20,14,60,.7)'; x.lineWidth = 2; x.stroke();
+}
+
+/* ---------- buket verisi ---------- */
+const R0 = mulberry32(11), FL = [], LEAVES = [];
+for (let tries = 0; FL.length < 27 && tries < 5000; tries++) {
+  const a = R0() * TAU, d = Math.sqrt(R0());
+  const x0 = CEN.x + Math.cos(a) * d * 268;
+  let y0 = CEN.y + Math.sin(a) * d * 212;
+  if (FL.some(f => Math.hypot(f.x - x0, f.y - y0) < 78)) continue;
+  FL.push({ x: x0, y: y0, L: 58 + R0() * 12, rot: R0() * TAU, sy: .78 + R0() * .22, ph: R0() * TAU, tone: y0 < CEN.y - 90 ? 0 : R0() < .25 ? 0 : 1 });
+}
+FL.sort((a, b) => a.y - b.y);
+const maxD = Math.max(...FL.map(f => Math.hypot(f.x - CEN.x, f.y - CEN.y)));
+FL.forEach(f => {
+  f.st = 2.6 + 2.6 * Math.hypot(f.x - CEN.x, f.y - CEN.y) / maxD + R0() * .45;
+  f.bx = TIE.x + (f.x - TIE.x) * .035 + (R0() - .5) * 10;
+  f.cx = TIE.x + (f.x - TIE.x) * .3; f.cy = 850 + R0() * 40;
+  f.gs = .7 + R0() * .7;
+});
+for (let i = 0; i < 13; i++) {
+  const a = -Math.PI * (.02 + .96 * i / 12) + (R0() - .5) * .2;
+  LEAVES.push({ x: CEN.x + Math.cos(a) * 250, y: CEN.y + Math.sin(a) * 195 + 20, rot: a + Math.PI / 2, s: .55 + R0() * .3, st: 3 + R0() * 2 });
+}
+const LOWER = Array.from({ length: 9 }, (_, i) => ({ x0: TIE.x + (i - 4) * 4, x1: TIE.x + (i - 4) * 16 * (i % 2 ? -1 : 1) + (R0() - .5) * 30, st: .25 + R0() * .4 }));
+const STARS = Array.from({ length: 170 }, () => ({ x: R0(), y: R0(), s: R0(), ph: R0() * TAU, sp: .5 + R0() * 2 }));
+const FLIES = Array.from({ length: 14 }, () => ({ x: R0(), y: .25 + R0() * .7, ph: R0() * TAU, sp: .2 + R0() * .4 }));
+
+/* ---------- katmanlar & sprite'lar ---------- */
+const FLOWER_STAGES = 6;
+const SPR = { flower: [[], []], petal: makePetalSprite(), leaf: makeLeafSprite(), clouds: [makeCloud(5), makeCloud(9)] };
+for (let t = 0; t < 2; t++) for (let s = 0; s < FLOWER_STAGES; s++) SPR.flower[t].push(makeFlowerSprite(s / (FLOWER_STAGES - 1), t ? 1 : .62));
+
+const S = mk(2, 2), sx = S.getContext('2d');
+let k = 1, ox = 0, oy = 0, cols = 160, rows = 200, LAYER = {};
+
+function logicalLayer(w, h, draw, cx = 0, cy = 0) {
+  const q = k * 1.6, c = mk(w * q, h * q), x = c.getContext('2d');
+  x.scale(q, q); x.translate(cx, cy); draw(x);
+  return c;
+}
+function buildLayers() {
+  LAYER.back = logicalLayer(LW, LH, drawWrapBack);
+  LAYER.front = logicalLayer(LW, LH, drawWrapFront);
+  LAYER.moon = logicalLayer(MOON.r * 3.6, MOON.r * 3.6, x => drawMoon(x, MOON.r), MOON.r * 1.8, MOON.r * 1.8);
+  LAYER.ribbon = logicalLayer(280, 280, drawRibbon, 140, 90);
+}
+
+/* ---------- uçuşan yapraklar ---------- */
+const PETALS = Array.from({ length: 90 }, () => ({ on: false }));
+const SPARKS = [];
+function spawnPetal(p, t, sw, sh) {
+  const R = Math.random;
+  p.on = true;
+  const bloomed = FL.filter(f => t > f.st + .6);
+  if (bloomed.length && R() < .35) {
+    const f = bloomed[(R() * bloomed.length) | 0];
+    p.x = ox + f.x * k; p.y = oy + f.y * k;
+    const a = Math.atan2(f.y - CEN.y, f.x - CEN.x);
+    p.bx = Math.cos(a) * sw * .25; p.by = Math.sin(a) * sh * .12 - sh * .05;
+  } else if (R() < .7) {
+    p.x = (-.15 + R() * 1.0) * sw; p.y = -12 - R() * sh * .25; p.bx = p.by = 0;
+  } else {
+    p.x = -14; p.y = R() * sh * .75; p.bx = p.by = 0;
+  }
+  p.vx = sw * (.025 + R() * .06); p.vy = sh * (.03 + R() * .045);
+  p.sz = k * (26 + R() * 20); p.rot = R() * TAU; p.vr = (R() - .5) * 3;
+  p.fl = R() * TAU; p.vf = 1.5 + R() * 3.5; p.ph = R() * TAU; p.front = R() < .45;
+}
+function updatePetals(t, dt, sw, sh) {
+  const want = t < 0 ? 0 : Math.floor(PETALS.length * smooth(2.8, 6.5, t));
+  PETALS.forEach((p, i) => {
+    if (!p.on) { if (i < want && Math.random() < dt * 4) spawnPetal(p, t, sw, sh); return; }
+    p.bx *= Math.exp(-dt * 1.6); p.by *= Math.exp(-dt * 1.6);
+    p.x += (p.vx + p.bx + Math.sin(t * 1.3 + p.ph) * sw * .03) * dt;
+    p.y += (p.vy * (1 + .35 * Math.sin(t * 2.1 + p.ph)) + p.by) * dt;
+    p.rot += p.vr * dt; p.fl += p.vf * dt;
+    if (p.x > sw + 20 || p.y > sh + 20) { p.on = false; if (i < want) spawnPetal(p, t, sw, sh); }
+  });
+}
+function drawPetals(front) {
+  for (const p of PETALS) {
+    if (!p.on || p.front !== front) continue;
+    const c = Math.cos(p.rot), s = Math.sin(p.rot), f = Math.cos(p.fl), fx = Math.sign(f || 1) * Math.max(.18, Math.abs(f));
+    sx.globalAlpha = .55 + .45 * Math.abs(f);
+    sx.setTransform(c * fx * p.sz, s * fx * p.sz, -s * p.sz, c * p.sz, p.x, p.y);
+    sx.drawImage(SPR.petal, -.5, -.5, 1, 1);
+  }
+  sx.globalAlpha = 1;
+}
+
+/* ---------- sahne çizimi ---------- */
+function drawScene(t, time, dt) {
+  const sw = S.width, sh = S.height, show = t >= 0;
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  sx.fillStyle = '#020207'; sx.fillRect(0, 0, sw, sh);
+
+  for (const st of STARS) {
+    const a = (.25 + .75 * st.s) * (.55 + .45 * Math.sin(time * st.sp + st.ph));
+    sx.fillStyle = `rgba(235,235,255,${a * .8})`;
+    const z = st.s > .9 ? 2 : 1;
+    sx.fillRect(st.x * sw, st.y * sh, z, z);
+  }
+
+  sx.setTransform(k, 0, 0, k, ox, oy);
+  const moonA = show ? lerp(.5, 1, smooth(0, 1.6, t)) : .5;
+  const mx = MOON.x + (show ? t * 2.5 : 0);
+  sx.globalAlpha = moonA;
+  sx.drawImage(LAYER.moon, mx - MOON.r * 1.8, MOON.y - MOON.r * 1.8, MOON.r * 3.6, MOON.r * 3.6);
+  SPR.clouds.forEach((c, i) => {
+    const cxp = MOON.x - 260 + Math.sin(time * .05 + i * 2) * 120;
+    sx.globalAlpha = moonA * .8;
+    sx.drawImage(c, cxp, MOON.y + (i ? 70 : -120), 520, 200);
+  });
+  sx.globalAlpha = 1;
+
+  drawPetals(false);
+  sx.setTransform(k, 0, 0, k, ox, oy);
+
+  if (show) {
+    sx.translate(TIE.x, TIE.y);
+    sx.rotate(.016 * Math.sin(time * .7) * smooth(3, 6, t));
+    sx.translate(-TIE.x, -TIE.y);
+
+    sx.lineCap = 'round';
+    for (const s of LOWER) {
+      const g = smooth(s.st, s.st + 1.1, t);
+      if (!g) continue;
+      sx.strokeStyle = '#7a5a40'; sx.lineWidth = 4;
+      sx.beginPath(); sx.moveTo(s.x0, TIE.y); sx.lineTo(lerp(s.x0, s.x1, g), lerp(TIE.y, LH + 220, g)); sx.stroke();
+      sx.strokeStyle = 'rgba(200,160,120,.5)'; sx.lineWidth = 1.2;
+      sx.beginPath(); sx.moveTo(s.x0 - 1, TIE.y); sx.lineTo(lerp(s.x0, s.x1, g) - 1, lerp(TIE.y, LH + 220, g)); sx.stroke();
+    }
+
+    const wrapA = smooth(1.6, 3.4, t);
+    if (wrapA) { sx.globalAlpha = wrapA; sx.drawImage(LAYER.back, 0, 0, LW, LH); sx.globalAlpha = 1; }
+
+    for (const f of FL) {
+      const g = smooth(.9 + f.gs * .4, 2.6 + f.gs * .9, t);
+      if (!g) continue;
+      const q1x = lerp(f.bx, f.cx, g), q1y = lerp(TIE.y, f.cy, g);
+      const q2x = lerp(q1x, lerp(f.cx, f.x, g), g), q2y = lerp(q1y, lerp(f.cy, f.y, g), g);
+      sx.strokeStyle = '#5e4632'; sx.lineWidth = 2.6;
+      sx.beginPath(); sx.moveTo(f.bx, TIE.y); sx.quadraticCurveTo(q1x, q1y, q2x, q2y); sx.stroke();
+    }
+
+    for (const l of LEAVES) {
+      const g = backOut(smooth(l.st, l.st + 1, t));
+      if (g <= 0) continue;
+      sx.save(); sx.translate(l.x, l.y); sx.rotate(l.rot); sx.scale(l.s * g, l.s * g);
+      sx.drawImage(SPR.leaf, -32, -136); sx.restore();
+    }
+
+    for (const f of FL) {
+      const b = clamp((t - f.st) / 1.15, 0, 1);
+      if (!b) continue;
+      const e = backOut(b), D = f.L * 2.22 * (.28 + .72 * e);
+      const spr = SPR.flower[f.tone][Math.min(FLOWER_STAGES - 1, Math.floor(b * (FLOWER_STAGES - 1) + .35))];
+      sx.save(); sx.translate(f.x, f.y);
+      sx.rotate(f.rot + .05 * Math.sin(time * .8 + f.ph)); sx.scale(1, f.sy);
+      sx.drawImage(spr, -D / 2, -D / 2, D, D); sx.restore();
+    }
+
+    if (wrapA) { sx.globalAlpha = wrapA; sx.drawImage(LAYER.front, 0, 0, LW, LH); sx.globalAlpha = 1; }
+
+    const rb = smooth(2.4, 3.6, t);
+    if (rb) {
+      const e = backOut(rb);
+      sx.save(); sx.translate(TIE.x, TIE.y + 4); sx.scale(e, e);
+      sx.drawImage(LAYER.ribbon, -140, -90, 280, 280); sx.restore();
+    }
+  }
+
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const fl of FLIES) {
+    const x = (fl.x + Math.sin(time * fl.sp + fl.ph) * .04) * sw, y = (fl.y + Math.cos(time * fl.sp * .8 + fl.ph) * .03) * sh;
+    sx.fillStyle = `rgba(255,214,120,${.35 + .35 * Math.sin(time * 2 + fl.ph)})`;
+    sx.fillRect(x, y, 2, 2);
+  }
+
+  if (show && t > 4 && Math.random() < dt * 3.2) {
+    const f = FL[(Math.random() * FL.length) | 0];
+    SPARKS.push({ x: ox + (f.x + (Math.random() - .5) * 60) * k, y: oy + (f.y + (Math.random() - .5) * 60) * k, life: 0, max: .7 + Math.random() * .6, s: k * (16 + Math.random() * 18) });
+  }
+  for (let i = SPARKS.length - 1; i >= 0; i--) {
+    const p = SPARKS[i]; p.life += dt;
+    if (p.life > p.max) { SPARKS.splice(i, 1); continue; }
+    const s = p.s * Math.sin(Math.PI * p.life / p.max);
+    sx.fillStyle = 'rgba(255,255,255,.95)';
+    sx.beginPath(); sx.moveTo(p.x, p.y - s);
+    sx.quadraticCurveTo(p.x, p.y, p.x + s * .7, p.y); sx.quadraticCurveTo(p.x, p.y, p.x, p.y + s);
+    sx.quadraticCurveTo(p.x, p.y, p.x - s * .7, p.y); sx.quadraticCurveTo(p.x, p.y, p.x, p.y - s); sx.fill();
+  }
+
+  updatePetals(t, dt, sw, sh);
+  drawPetals(true);
+}
+
+/* ---------- ASCII gölgelendirici ---------- */
+const FRAG = `precision highp float;
+uniform sampler2D uS, uA;
+uniform vec2 uRes, uGrid;
+uniform float uN;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1.0 - uv.y;
+  vec2 g = uv * uGrid, cell = floor(g), f = fract(g);
+  vec2 c = (cell + 0.5) / uGrid, o = 0.25 / uGrid;
+  vec3 col = (texture2D(uS, c - o).rgb + texture2D(uS, c + o).rgb
+            + texture2D(uS, c + vec2(o.x, -o.y)).rgb + texture2D(uS, c + vec2(-o.x, o.y)).rgb) * 0.25;
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  float gi = floor(clamp(sqrt(l) * uN * 1.12, 0.0, uN - 1.0));
+  float m = texture2D(uA, vec2((gi + f.x) / uN, f.y)).r;
+  vec3 o3 = col * (0.2 + 1.3 * m) + col * col * 0.22;
+  float scan = 0.94 + 0.06 * sin(gl_FragCoord.y * 1.5708);
+  gl_FragColor = vec4(o3 * scan, 1.0);
+}`;
+const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const GLYPHS = " .`:-=+*cxo%#@";
+
+const art = document.getElementById('art');
+let gl = null, U = {}, texS, texA;
+function initGL() {
+  try { gl = art.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false }); } catch (e) { gl = null; }
+  if (!gl) return;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  try {
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    for (const n of ['uS', 'uA', 'uRes', 'uGrid', 'uN']) U[n] = gl.getUniformLocation(pr, n);
+    const tex = (unit) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; };
+    texA = tex(1);
+    const N = GLYPHS.length, a = mk(N * 32, 32), ax = a.getContext('2d');
+    ax.fillStyle = '#000'; ax.fillRect(0, 0, a.width, 32);
+    ax.fillStyle = '#fff'; ax.font = 'bold 30px Menlo, Consolas, "DejaVu Sans Mono", monospace'; ax.textAlign = 'center'; ax.textBaseline = 'middle';
+    for (let i = 0; i < N; i++) ax.fillText(GLYPHS[i], i * 32 + 16, 17);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, a);
+    texS = tex(0);
+    gl.uniform1i(U.uS, 0); gl.uniform1i(U.uA, 1); gl.uniform1f(U.uN, N);
+  } catch (e) { gl = null; }
+}
+let ctx2d = null;
+function present() {
+  if (gl) {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texS);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S);
+    gl.viewport(0, 0, art.width, art.height);
+    gl.uniform2f(U.uRes, art.width, art.height); gl.uniform2f(U.uGrid, cols, rows);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  } else {
+    ctx2d = ctx2d || art.getContext('2d');
+    ctx2d.imageSmoothingEnabled = false;
+    ctx2d.drawImage(S, 0, 0, art.width, art.height);
+  }
+}
+
+function layout() {
+  const W = innerWidth, H = innerHeight;
+  const aw = Math.min(W, 560), ah = Math.round(Math.min(H * .7, aw * 1.45));
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  art.style.width = aw + 'px'; art.style.height = ah + 'px';
+  art.width = Math.round(aw * dpr); art.height = Math.round(ah * dpr);
+  cols = Math.round(clamp(art.width / 4.4, 110, 200));
+  rows = Math.round(cols * ah / aw);
+  S.width = cols * 2; S.height = rows * 2;
+  k = Math.min(S.width / LW, S.height / LH);
+  ox = (S.width - LW * k) / 2; oy = (S.height - LH * k) * .5;
+  buildLayers();
+  PETALS.forEach(p => p.on = false);
+}
+
+/* ---------- akan kod ---------- */
+const codeEl = document.getElementById('code');
+const SRC = [petalPath, makeFlowerSprite, drawRibbon, drawWrapFront, drawMoon, spawnPetal, drawScene].map(f => f.toString()).join('\n\n') + '\n\n' + FRAG;
+const SRC_LINES = SRC.split('\n');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const TOK = /(\/\/.*$|\/\*.*?\*\/)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`?)|\b(const|let|var|function|return|for|if|else|new|of|in|while|continue|break|true|false|uniform|void|float|vec2|vec3|vec4|precision|highp|sampler2D)\b|\b(\d+\.?\d*(?:e-?\d+)?)\b|\b([A-Za-z_]\w*)(?=\()/g;
+function hl(s) {
+  let out = '', last = 0;
+  s.replace(TOK, (m, c, st, kw, num, fn, i) => {
+    out += esc(s.slice(last, i));
+    const cls = c ? 'c' : st ? 's' : kw ? 'k' : num ? 'n' : 'f';
+    out += `<span class="${cls}">${esc(m)}</span>`;
+    last = i + m.length; return m;
+  });
+  return out + esc(s.slice(last));
+}
+let cLine = 0, cChar = 0, cBudget = 0, curDiv = null, typing = false;
+function newLine() {
+  curDiv = document.createElement('div'); curDiv.className = 'ln';
+  curDiv.innerHTML = `<i>${cLine + 1}</i><b></b>`;
+  codeEl.append(curDiv);
+  while (codeEl.children.length > 70) codeEl.firstChild.remove();
+  const ind = SRC_LINES[cLine].match(/^\s*/)[0].length; cChar = ind;
+}
+function typeCode(dt) {
+  if (!typing) return;
+  if (!curDiv) newLine();
+  cBudget += dt * 75;
+  let changed = false;
+  while (cBudget >= 1) {
+    cBudget--;
+    const line = SRC_LINES[cLine];
+    if (cChar < line.length) { cChar++; changed = true; continue; }
+    curDiv.lastChild.innerHTML = hl(line);
+    cLine = (cLine + 1) % SRC_LINES.length; newLine(); changed = true;
+  }
+  if (changed) curDiv.lastChild.innerHTML = hl(SRC_LINES[cLine].slice(0, cChar)) + '<span class="cur"></span>';
+}
+
+/* ---------- ses ---------- */
+const audio = new Audio('muzik.mp3');
+audio.preload = 'auto';
+const ctl = document.getElementById('ctl'), againBtn = document.getElementById('again'), muteBtn = document.getElementById('mute');
+muteBtn.addEventListener('click', () => {
+  audio.muted = !audio.muted;
+  document.getElementById('wave').style.display = audio.muted ? 'none' : '';
+  muteBtn.setAttribute('aria-label', audio.muted ? 'Sesi aç' : 'Sesi kapat');
+});
+
+/* ---------- akış ---------- */
+let T0 = 0, playing = false, step = 0;
+function startShow() {
+  try { audio.currentTime = 0; const pr = audio.play(); if (pr) pr.catch(() => {}); } catch (e) {}
+  T0 = performance.now(); playing = true;
+  PETALS.forEach(p => p.on = false); SPARKS.length = 0;
+  document.getElementById('ui').classList.add('gone');
+  document.querySelectorAll('.b.loose').forEach(b => b.remove());
+  codeEl.classList.add('on'); typing = true;
+  againBtn.hidden = true;
+  setTimeout(() => ctl.classList.add('on'), 2500);
+}
+againBtn.addEventListener('click', startShow);
+
+const STEPS = [
+  { h: 'Hoş geldiniz', p: 'Ad tercihiniz nedir?', a: [['Bilge', 'run'], ['Perihan', 'go']] },
+  { p: 'Birazdan görecekleriniz için panik atak geçirme ihtimalinize karşı soruyorum: kronik bir hastalığınız var mı?', big: true, a: [['Evet', 'run'], ['Hayır', 'go']] },
+  { h: 'Hazır mısınız?', a: [['Evet', 'start'], ['Evet', 'start']] }
+];
+const card = document.getElementById('card');
+let flees = 0, lastFlee = 0;
+
+function flee(btn) {
+  const now = performance.now();
+  if (now - lastFlee < 150) return;
+  lastFlee = now;
+  const r = btn.getBoundingClientRect();
+  if (!btn.classList.contains('loose')) {
+    const ph = document.createElement('span');
+    ph.style.cssText = `display:inline-block;width:${r.width}px;height:${r.height}px`;
+    btn.replaceWith(ph);
+    btn.style.left = r.left + 'px'; btn.style.top = r.top + 'px'; btn.style.width = r.width + 'px';
+    btn.classList.add('loose'); document.body.append(btn);
+    void btn.offsetWidth;
+  }
+  const W = innerWidth, H = innerHeight, w = r.width, h = r.height, pad = 14, top = 70;
+  const go = card.querySelector('[data-a="go"]');
+  const o = go && go.getBoundingClientRect();
+  let pos = null;
+  for (let i = 0; i < 40 && !pos; i++) {
+    const x = pad + Math.random() * (W - w - pad * 2), y = top + Math.random() * (H - h - pad - top);
+    if (Math.hypot(x - r.left, y - r.top) < Math.min(160, W * .35)) continue;
+    if (o && x < o.right + 16 && x + w > o.left - 16 && y < o.bottom + 16 && y + h > o.top - 16) continue;
+    pos = [x, y];
+  }
+  pos = pos || [pad, top];
+  flees++;
+  btn.style.left = pos[0] + 'px'; btn.style.top = pos[1] + 'px';
+  btn.style.transform = `scale(${Math.max(.72, 1 - flees * .04)})`;
+  btn.classList.remove('wig'); void btn.offsetWidth; btn.classList.add('wig');
+}
+
+function render(i) {
+  const s = STEPS[i];
+  card.innerHTML = (s.h ? `<h1>${s.h}</h1>` : '') + (s.p ? `<p class="${s.big ? 'big' : ''}">${s.p}</p>` : '<p></p>') +
+    `<div class="row">${s.a.map(([t, a]) => `<button class="b${a === 'start' ? ' p' : ''}" data-a="${a}">${t}</button>`).join('')}</div>`;
+  card.querySelectorAll('.b').forEach(b => {
+    const a = b.dataset.a;
+    if (a === 'run') {
+      b.addEventListener('pointerdown', e => { e.preventDefault(); flee(b); });
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') flee(b); });
+      b.addEventListener('click', e => { e.preventDefault(); if (performance.now() - lastFlee > 400) flee(b); });
+    } else if (a === 'go') {
+      b.addEventListener('click', () => goStep(step + 1));
+    } else {
+      b.addEventListener('click', startShow);
+    }
+  });
+}
+function goStep(i, instant) {
+  step = i; flees = 0;
+  if (instant) { render(i); return; }
+  card.classList.add('out');
+  setTimeout(() => {
+    document.querySelectorAll('.b.loose').forEach(b => b.remove());
+    render(i); card.classList.remove('out');
+  }, 380);
+}
+
+/* ---------- döngü ---------- */
+let prev = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+  const time = now / 1000;
+  const t = playing ? (now - T0) / 1000 : -1;
+  drawScene(t, time, dt);
+  present();
+  typeCode(dt);
+  if (playing && t > 16 && againBtn.hidden) againBtn.hidden = false;
+  requestAnimationFrame(frame);
+}
+
+initGL();
+layout();
+let rz;
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 150); });
+
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ step: Math.min(step, 2) }));
+const boot = d => goStep(clamp((d && d.step) | 0, 0, 2), true);
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

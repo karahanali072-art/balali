@@ -76,7 +76,7 @@ const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Mat
 
 /* ---------- sahne düzeni (mantıksal 1000 x 1250) ---------- */
 const LW = 1000, LH = 1250, TIE = { x: 500, y: 995 }, CEN = { x: 500, y: 540 };
-const MOON = { x: 400, y: 290, r: 225 };
+const MOON = { x: 335, y: 215, r: 195 };
 
 /* ---------- çiçek yaprağı geometrisi ---------- */
 function petalPath(x, L, w) {
@@ -151,29 +151,91 @@ function makeLeafSprite() {
 }
 
 /* ---------- ay ---------- */
-function drawMoon(x, R) {
-  const halo = x.createRadialGradient(0, 0, R * .9, 0, 0, R * 1.75);
-  halo.addColorStop(0, 'rgba(210,190,170,.16)'); halo.addColorStop(1, 'rgba(210,190,170,0)');
-  x.fillStyle = halo; x.beginPath(); x.arc(0, 0, R * 1.75, 0, TAU); x.fill();
-  x.save();
-  x.beginPath(); x.arc(0, 0, R, 0, TAU); x.clip();
-  const g = x.createRadialGradient(-R * .35, -R * .35, R * .1, 0, 0, R * 1.05);
-  g.addColorStop(0, '#dcd1c3'); g.addColorStop(.55, '#a99b8b'); g.addColorStop(1, '#5d5248');
-  x.fillStyle = g; x.fillRect(-R, -R, R * 2, R * 2);
+function hash2(i, j) {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0;
+  h = Math.imul(h ^ h >>> 13, 1274126177);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return lerp(lerp(hash2(i, j), hash2(i + 1, j), u), lerp(hash2(i, j + 1), hash2(i + 1, j + 1), u), v);
+}
+function fbm(x, y) {
+  let s = 0, a = .5;
+  for (let o = 0; o < 5; o++) { s += a * vnoise(x, y); x = x * 2.03 + 17; y = y * 2.03 + 31; a *= .5; }
+  return s;
+}
+
+function makeMoon(R, q) {
+  const size = Math.ceil(R * 3.6 * q), c = mk(size, size), x = c.getContext('2d');
+  const cx = size / 2, rr = R * q, n = Math.ceil(rr * 2) + 4, x0 = Math.floor(cx - rr) - 2;
+  // hale
+  const halo = x.createRadialGradient(cx, cx, rr * .92, cx, cx, rr * 1.8);
+  halo.addColorStop(0, 'rgba(225,205,185,.2)'); halo.addColorStop(.35, 'rgba(200,180,170,.07)'); halo.addColorStop(1, 'rgba(200,180,170,0)');
+  x.fillStyle = halo; x.fillRect(0, 0, size, size);
+  // kraterler: eğim ve parlaklık alanı
+  const gx = new Float32Array(n * n), gy = new Float32Array(n * n), ab = new Float32Array(n * n);
   const rnd = mulberry32(42);
-  for (let i = 0; i < 7; i++) {
-    x.fillStyle = `rgba(70,62,58,${.18 + rnd() * .18})`;
-    x.beginPath(); x.ellipse((rnd() - .5) * R * 1.3, (rnd() - .5) * R * 1.3, R * (.15 + rnd() * .25), R * (.1 + rnd() * .2), rnd() * 3, 0, TAU); x.fill();
+  for (let i = 0; i < 300; i++) {
+    const a = rnd() * TAU, d = Math.sqrt(rnd()) * .97;
+    const rc = (.01 + .1 * rnd() ** 3) * rr, fresh = rnd() < .25;
+    const px = cx + Math.cos(a) * d * rr - x0, py = cx + Math.sin(a) * d * rr - x0, pr = rc * 1.6;
+    for (let yy = Math.max(0, Math.floor(py - pr)); yy < Math.min(n, Math.ceil(py + pr)); yy++)
+      for (let xx = Math.max(0, Math.floor(px - pr)); xx < Math.min(n, Math.ceil(px + pr)); xx++) {
+        const dx = (xx - px) / rc, dy = (yy - py) / rc, dd = Math.hypot(dx, dy) || 1e-4;
+        let sl;
+        if (dd < 1) sl = 1.1 * dd;
+        else sl = -.25 * Math.exp(-(((dd - 1) / .22) ** 2)) * 2 * (dd - 1) / .0484;
+        const k2 = yy * n + xx;
+        gx[k2] += sl * dx / dd * .5; gy[k2] += sl * dy / dd * .5;
+        ab[k2] += dd < 1 ? (fresh ? .1 : -.05) : (fresh ? .12 : .05) * Math.exp(-(((dd - 1) / .3) ** 2));
+      }
   }
-  for (let i = 0; i < 60; i++) {
-    const cx = (rnd() - .5) * R * 2, cy = (rnd() - .5) * R * 2, r = R * (.015 + rnd() ** 2 * .1);
-    x.fillStyle = `rgba(60,52,48,${.15 + rnd() * .25})`; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill();
-    x.strokeStyle = 'rgba(235,225,210,.18)'; x.lineWidth = r * .25; x.beginPath(); x.arc(cx - r * .15, cy - r * .15, r, 3.4, 5.6); x.stroke();
+  const m = mk(n, n), mx = m.getContext('2d'), img = mx.createImageData(n, n), D = img.data;
+  const L = [-.36, -.32, .876];
+  for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) {
+    const nx = (xx + x0 + .5 - cx) / rr, ny = (yy + x0 + .5 - cx) / rr, r2 = nx * nx + ny * ny;
+    if (r2 > 1) continue;
+    const nz = Math.sqrt(1 - r2), k2 = yy * n + xx;
+    let Nx = nx - gx[k2] * .45, Ny = ny - gy[k2] * .45, Nz = nz;
+    const nl = Math.hypot(Nx, Ny, Nz); Nx /= nl; Ny /= nl; Nz /= nl;
+    const lam = Math.max(0, Nx * L[0] + Ny * L[1] + Nz * L[2]);
+    const mar = smooth(.47, .6, fbm(nx * 1.7 + 7.3, ny * 1.7 + 2.1));
+    const alb = clamp(.84 - .36 * mar + .14 * (fbm(nx * 8 + 1, ny * 8 + 5) - .5) + ab[k2], .2, 1.1);
+    const v = alb * (.05 + .95 * lam ** .8) * (.8 + .2 * nz);
+    const edge = clamp((1 - Math.sqrt(r2)) * rr * 1.5, 0, 1), o = k2 * 4;
+    D[o] = Math.min(255, v * 275); D[o + 1] = Math.min(255, v * 252); D[o + 2] = Math.min(255, v * 232); D[o + 3] = 255 * edge;
   }
-  const sh = x.createRadialGradient(R * .45, R * .45, R * .2, R * .2, R * .2, R * 1.4);
-  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.55)');
-  x.fillStyle = sh; x.fillRect(-R, -R, R * 2, R * 2);
-  x.restore();
+  mx.putImageData(img, 0, 0);
+  x.drawImage(m, x0, x0);
+  return c;
+}
+
+function makeNebula(w, h) {
+  const c = mk(w, h), x = c.getContext('2d'), r = mulberry32(77);
+  const cols = [[96, 70, 190], [160, 70, 160], [60, 95, 200], [200, 110, 170], [80, 55, 150]];
+  for (let i = 0; i < 80; i++) {
+    const t = r(), px = (lerp(-.1, 1.1, t) + (r() - .5) * .22) * w, py = (lerp(1, .02, t) + (r() - .5) * .16) * h;
+    const rad = (.07 + r() * .2) * w, [cr, cg, cb] = cols[(r() * cols.length) | 0], a = .03 + r() * .07;
+    const g = x.createRadialGradient(px, py, 0, px, py, rad);
+    g.addColorStop(0, `rgba(${cr},${cg},${cb},${a})`); g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
+  x.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 14; i++) {
+    const t = r(), px = lerp(0, 1, t) * w, py = (lerp(1, .02, t) + (r() - .5) * .05) * h, rad = (.03 + r() * .06) * w;
+    const g = x.createRadialGradient(px, py, 0, px, py, rad);
+    g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+  }
+  x.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 1800; i++) {
+    const t = r(), off = (r() + r() + r() - 1.5) * .11;
+    const px = (lerp(-.05, 1.05, t) + off) * w, py = (lerp(1, .02, t) + off * .8) * h;
+    x.fillStyle = `rgba(225,220,255,${.06 + r() * .3})`;
+    x.fillRect(px, py, 1, 1);
+  }
+  return c;
 }
 
 function makeCloud(seed) {
@@ -284,7 +346,9 @@ for (let i = 0; i < 13; i++) {
   LEAVES.push({ x: CEN.x + Math.cos(a) * 250, y: CEN.y + Math.sin(a) * 195 + 20, rot: a + Math.PI / 2, s: .55 + R0() * .3, st: 3 + R0() * 2 });
 }
 const LOWER = Array.from({ length: 9 }, (_, i) => ({ x0: TIE.x + (i - 4) * 4, x1: TIE.x + (i - 4) * 16 * (i % 2 ? -1 : 1) + (R0() - .5) * 30, st: .25 + R0() * .4 }));
-const STARS = Array.from({ length: 170 }, () => ({ x: R0(), y: R0(), s: R0(), ph: R0() * TAU, sp: .5 + R0() * 2 }));
+const STAR_COLS = ['225,232,255', '255,244,226', '255,214,198', '200,214,255'];
+const STARS = Array.from({ length: 300 }, () => ({ x: R0(), y: R0(), s: R0() ** 2, ph: R0() * TAU, sp: .5 + R0() * 2, c: STAR_COLS[(R0() * 4) | 0] }));
+let SHOOT = null, nextShoot = 5;
 const FLIES = Array.from({ length: 14 }, () => ({ x: R0(), y: .25 + R0() * .7, ph: R0() * TAU, sp: .2 + R0() * .4 }));
 
 /* ---------- katmanlar & sprite'lar ---------- */
@@ -303,7 +367,10 @@ function logicalLayer(w, h, draw, cx = 0, cy = 0) {
 function buildLayers() {
   LAYER.back = logicalLayer(LW, LH, drawWrapBack);
   LAYER.front = logicalLayer(LW, LH, drawWrapFront);
-  LAYER.moon = logicalLayer(MOON.r * 3.6, MOON.r * 3.6, x => drawMoon(x, MOON.r), MOON.r * 1.8, MOON.r * 1.8);
+  LAYER.moon = makeMoon(MOON.r, k * 2);
+  LAYER.nebula = makeNebula(S.width, S.height);
+  LAYER.bg = sx.createRadialGradient(S.width * .35, S.height * .15, 0, S.width * .35, S.height * .15, S.height * 1.1);
+  LAYER.bg.addColorStop(0, '#0d0b22'); LAYER.bg.addColorStop(.45, '#05050f'); LAYER.bg.addColorStop(1, '#010104');
   LAYER.ribbon = logicalLayer(280, 280, drawRibbon, 140, 90);
 }
 
@@ -354,18 +421,39 @@ function drawPetals(front) {
 function drawScene(t, time, dt) {
   const sw = S.width, sh = S.height, show = t >= 0;
   sx.setTransform(1, 0, 0, 1, 0, 0);
-  sx.fillStyle = '#020207'; sx.fillRect(0, 0, sw, sh);
+  sx.fillStyle = LAYER.bg; sx.fillRect(0, 0, sw, sh);
+  sx.drawImage(LAYER.nebula, 0, 0);
 
   for (const st of STARS) {
-    const a = (.25 + .75 * st.s) * (.55 + .45 * Math.sin(time * st.sp + st.ph));
-    sx.fillStyle = `rgba(235,235,255,${a * .8})`;
-    const z = st.s > .9 ? 2 : 1;
-    sx.fillRect(st.x * sw, st.y * sh, z, z);
+    const tw = .55 + .45 * Math.sin(time * st.sp + st.ph), a = (.3 + .7 * st.s) * tw;
+    const px = st.x * sw, py = st.y * sh;
+    sx.fillStyle = `rgba(${st.c},${a})`;
+    const z = st.s > .55 ? 2 : 1;
+    sx.fillRect(px, py, z, z);
+    if (st.s > .82) {
+      const L = 2 + 6 * st.s * tw;
+      sx.fillStyle = `rgba(${st.c},${a * .55})`;
+      sx.fillRect(px - L + 1, py + .5, L * 2, 1); sx.fillRect(px + .5, py - L + 1, 1, L * 2);
+    }
+  }
+
+  if (!SHOOT && time > nextShoot) {
+    SHOOT = { x: (.35 + Math.random() * .6) * sw, y: Math.random() * .3 * sh, vx: -sw * (.8 + Math.random() * .4), vy: sh * (.25 + Math.random() * .2), life: 0, max: .8 };
+    nextShoot = time + 6 + Math.random() * 8;
+  }
+  if (SHOOT) {
+    const p = SHOOT; p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    const a = Math.sin(Math.PI * Math.min(1, p.life / p.max));
+    const g = sx.createLinearGradient(p.x, p.y, p.x - p.vx * .14, p.y - p.vy * .14);
+    g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(180,190,255,0)');
+    sx.strokeStyle = g; sx.lineWidth = 1.5;
+    sx.beginPath(); sx.moveTo(p.x, p.y); sx.lineTo(p.x - p.vx * .14, p.y - p.vy * .14); sx.stroke();
+    if (p.life > p.max) SHOOT = null;
   }
 
   sx.setTransform(k, 0, 0, k, ox, oy);
   const moonA = show ? lerp(.5, 1, smooth(0, 1.6, t)) : .5;
-  const mx = MOON.x + (show ? t * 2.5 : 0);
+  const mx = MOON.x + (show ? Math.min(t, 40) * 1.2 : 0);
   sx.globalAlpha = moonA;
   sx.drawImage(LAYER.moon, mx - MOON.r * 1.8, MOON.y - MOON.r * 1.8, MOON.r * 3.6, MOON.r * 3.6);
   SPR.clouds.forEach((c, i) => {
@@ -537,7 +625,7 @@ function layout() {
 
 /* ---------- akan kod ---------- */
 const codeEl = document.getElementById('code');
-const SRC = [petalPath, makeFlowerSprite, drawRibbon, drawWrapFront, drawMoon, spawnPetal, drawScene].map(f => f.toString()).join('\n\n') + '\n\n' + FRAG;
+const SRC = [petalPath, makeFlowerSprite, makeMoon, drawRibbon, drawWrapFront, makeNebula, spawnPetal, drawScene].map(f => f.toString()).join('\n\n') + '\n\n' + FRAG;
 const SRC_LINES = SRC.split('\n');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const TOK = /(\/\/.*$|\/\*.*?\*\/)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`?)|\b(const|let|var|function|return|for|if|else|new|of|in|while|continue|break|true|false|uniform|void|float|vec2|vec3|vec4|precision|highp|sampler2D)\b|\b(\d+\.?\d*(?:e-?\d+)?)\b|\b([A-Za-z_]\w*)(?=\()/g;

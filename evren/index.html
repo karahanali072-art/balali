@@ -689,8 +689,10 @@ const T = [2.2]; for (let i = 1; i < STAGES.length; i++) T.push(T[i - 1] + (i ==
 const LAST = STAGES.length - 1, T_U = T[LAST], S_LAST = STAGES[LAST].s, Z_END = 28;
 const T_MV = T_U + .8;            // çoklu evren uzaklaşması başlar
 const TT = T_U + 6.5;             // ağaç büyümeye başlar
-const TEXT = TT + 9.5;            // "Ya sonrası...." — müzik burada söner
-const END = TEXT + 7;
+const REVEAL = TT + 7.6;          // kamera ağaçtan geri çekilmeye başlar
+const TEXT = TT + 10.6;           // karartma: müzik tam burada biter
+const END = TEXT + 12.5;
+const DOTS = [3.4, 4.35, 5.3, 6.25];  // noktalar (karartmadan sonra, saniye)
 MW_T = T[17];
 
 function zAt(t) {
@@ -758,12 +760,61 @@ const OUR_TIP = TIPS.reduce((b, i) => Math.abs(tip0[i][2] - 60) + Math.abs(tip0[
   const rest = TIPS.filter(i => i !== OUR_TIP).sort((p, q) => tip0[p][2] - tip0[q][2]);
   [...BUB].sort((p, q) => p.x - q.x).forEach((b, k) => b.tip = rest[k]);
 }
+// @sahne bilinmeyen — ağacımız, çok daha büyük bir şeyin tek bir hücresi
+const TREE_PATH = new Path2D(), TIP_PATH = new Path2D(), BASE_Y = HV - CY + 10;
+tip0.forEach(([x0, y0, x1, y1], i) => {
+  TREE_PATH.moveTo(x0, y0 - BASE_Y); TREE_PATH.lineTo(x1, y1 - BASE_Y);
+  if (TREE[i].d === 6) TIP_PATH.rect(x1 - 9, y1 - BASE_Y - 9, 18, 18);
+});
+const WEBT = [];
+for (let k = 0; k < 7; k++) {   // yakın komşular: geri çekilirken ilk bunlar seçilir
+  const an = k / 7 * TAU + .4, d = 1350 + R() * 350;
+  WEBT.push({ x: Math.cos(an) * d, y: Math.sin(an) * d + BASE_Y - 500, r: an + Math.PI / 2 + (R() - .5) * .8, s: .6 + R() * .5, ph: R() * TAU, hue: R() });
+}
+for (let tries = 0; WEBT.length < 60 && tries < 6000; tries++) {
+  const an = R() * TAU, d = 1250 + Math.sqrt(R()) * 7800, x = Math.cos(an) * d, y = Math.sin(an) * d * .95 + BASE_Y - 500;
+  if (WEBT.some(q => Math.hypot(q.x - x, q.y - y) < 1150)) continue;
+  WEBT.push({ x, y, r: R() * TAU, s: .55 + R() * .8, ph: R() * TAU, hue: R() });
+}
+WEBT.forEach(a => {
+  a.cx = a.x + Math.sin(a.r) * 520 * a.s; a.cy = a.y - Math.cos(a.r) * 520 * a.s;      // tacın ortası
+  a.links = WEBT.filter(b => b !== a).sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y)).slice(0, 2);
+});
+function drawHiddenWeb(g, t, sc, fire) {
+  const vis = sstep(.97, .5, sc) * (.75 + .25 * fire);
+  if (vis <= .003) return;
+  g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  // ağaçları birbirine bağlayan, sinir hücresi gibi kıvrımlı lifler
+  g.lineWidth = 1.4 / sc;
+  for (const a of WEBT) for (const b of a.links) {
+    g.globalAlpha = vis * (.32 + .5 * fire); g.strokeStyle = fire > .5 ? '#ffffff' : 'rgb(150,160,255)';
+    const mx = (a.cx + b.cx) / 2 + Math.sin(a.ph) * 600, my = (a.cy + b.cy) / 2 + Math.cos(b.ph) * 600;
+    g.beginPath(); g.moveTo(a.cx, a.cy); g.quadraticCurveTo(mx, my, b.cx, b.cy); g.stroke();
+    // lif boyunca ilerleyen sinyal
+    const q = fract(t * .35 + a.ph), x = (1 - q) * (1 - q) * a.cx + 2 * (1 - q) * q * mx + q * q * b.cx, y = (1 - q) * (1 - q) * a.cy + 2 * (1 - q) * q * my + q * q * b.cy;
+    glow(g, x, y, 10 / sc, [190, 200, 255], vis * .8);
+  }
+  const ours = { x: 0, y: BASE_Y, cx: 0, cy: BASE_Y - 520 };
+  g.globalAlpha = vis * (.35 + .5 * fire); g.strokeStyle = 'rgb(150,160,255)';
+  for (const b of WEBT.slice().sort((p, q) => Math.hypot(p.x, p.y - BASE_Y) - Math.hypot(q.x, q.y - BASE_Y)).slice(0, 3)) {
+    g.beginPath(); g.moveTo(ours.cx, ours.cy); g.quadraticCurveTo((ours.cx + b.cx) / 2 + 400, (ours.cy + b.cy) / 2 - 400, b.cx, b.cy); g.stroke();
+  }
+  for (const a of WEBT) {
+    g.save(); g.translate(a.x, a.y); g.rotate(a.r + Math.sin(t * .4 + a.ph) * .02); g.scale(a.s, a.s);
+    const col = fire > .5 ? [255, 255, 255] : a.hue < .5 ? [210, 190, 150] : [150, 170, 255];
+    g.globalAlpha = vis * (.55 + .45 * fire); g.strokeStyle = rgb(col); g.lineWidth = 1.8 / (sc * a.s); g.stroke(TREE_PATH);
+    g.globalAlpha = vis * (.6 + .4 * fire); g.fillStyle = rgb(col); g.fill(TIP_PATH);
+    g.restore();
+  }
+}
 function drawMultiverse(g, t, z) {
   const unit = 750 * Math.pow(10, S_LAST - z) / 2;
-  const u = t - TT, dim = 1 - .8 * sstep(TEXT, TEXT + 1.6, t);
-  const sc = lerp(1, .9, ease(clamp((t - TT - 6.5) / 4)));
+  const u = t - TT, dim = 1;
+  const rp = clamp((t - REVEAL) / (TEXT - REVEAL)), sc = lerp(1, .085, Math.pow(rp, 1.5));
+  const fire = sstep(TEXT - .55, TEXT - .05, t);       // karartmadan hemen önce bütün ağ ateşlenir
   const nodes = treeNodes(t);
-  g.save(); g.scale(sc, sc);
+  g.save(); g.translate(0, 420); g.scale(sc, sc); g.translate(0, -420);
+  if (rp > 0) drawHiddenWeb(g, t, sc, fire);
   // ağaç: dallar seviye seviye büyür
   if (u > 0) {
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
@@ -782,7 +833,7 @@ function drawMultiverse(g, t, z) {
   for (const b of BUB) {
     const al = clamp(appear * 1.6 - b.del * .6) * dim; if (al <= 0) continue;
     const sx = (b.x + Math.sin(t * .2 + b.ph) * .35) * unit, sy = (b.y + Math.cos(t * .17 + b.ph) * .35) * unit;
-    const f = ease(clamp((t - (TT + 3.4 + b.del * 1.6)) / 3.4));
+    const f = ease(clamp((t - (TT + 3 + b.del * 1.4)) / 3.2));
     const tx = nodes[b.tip][2], ty = nodes[b.tip][3];
     const x = lerp(sx, tx, f) + Math.sin(f * Math.PI) * 60 * Math.sign(b.x), y = lerp(sy, ty, f) - Math.sin(f * Math.PI) * 40;
     const r = lerp(b.r * unit, 14 + b.r * 6, f);
@@ -790,11 +841,11 @@ function drawMultiverse(g, t, z) {
     g.drawImage(SPR[b.c], x - r * 1.25, y - r * 1.25, r * 2.5, r * 2.5);
   }
   // bizim evrenimiz
-  const f = ease(clamp((t - (TT + 4.2)) / 3.6));
+  const f = ease(clamp((t - (TT + 3.6)) / 3.4));
   const ox = lerp(0, nodes[OUR_TIP][2], f), oy = lerp(0, nodes[OUR_TIP][3], f) - Math.sin(f * Math.PI) * 50;
   const od = lerp(unit * 2, 46, f);
   g.save(); g.translate(ox, oy); drawUniverse(g, od, dim, t); g.restore();
-  const la = sstep(27.35, 27.7, z) * dim * (1 - .5 * sstep(TEXT - 1, TEXT, t));
+  const la = sstep(27.35, 27.7, z) * (1 - sstep(REVEAL, REVEAL + .8, t));
   if (la > 0) {
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = la;
     g.strokeStyle = 'rgba(255,190,120,.9)'; g.lineWidth = 2;
@@ -858,7 +909,7 @@ function makeVignette() {
 }
 const LABELS = STAGES.map((s, i) => ({ ...s, a: i ? T[i] - .8 : .5, b: i === LAST ? T_U + 3.6 : i ? T[i] + 1.5 : T[0] + 1.7 }));
 LABELS.push({ ad: 'Çoklu evrenler', boy: '?', not: 'Peki ya evrenimiz tek değilse?', a: T_U + 4.2, b: TT + 2.4 });
-LABELS.push({ ad: 'Evren ağacı', boy: '∞', not: 'Her dal başka bir evren.', a: TT + 3.6, b: TEXT - 1.4 });
+LABELS.push({ ad: 'Evren ağacı', boy: '∞', not: 'Her dal başka bir evren.', a: TT + 3.2, b: REVEAL - .3 });
 const MONO = 'ui-monospace,"JetBrains Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace';
 const SANS = 'Inter,"Segoe UI",system-ui,-apple-system,sans-serif';
 function drawLabels(g, t) {
@@ -877,20 +928,47 @@ function drawLabels(g, t) {
 const SUP = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 const sup = n => String(n).split('').map(ch => SUP[ch] || ch).join('');
 function drawHUD(g, t, z) {
-  const mv = t > T_U + 2.5;
-  const lines = [['evren.js', '#fff'], [`ölçek  ${mv ? '10^? m' : '10' + sup(Math.round(z)) + ' m'}`], [`büyüme ×10${sup(Math.max(0, Math.round(z - STAGES[0].s)))}`], [`t  +${t.toFixed(1)} s`]];
-  g.textAlign = 'right'; g.globalAlpha = .88; g.font = `24px ${MONO}`;
+  const mv = t > T_U + 2.5, rv = t > REVEAL, dark = t >= TEXT, GL = '▓▒░?∞#?¿';
+  const glitch = n => Array.from({ length: n }, (_, i) => GL[Math.floor(hash(Math.floor(t * 14) + i * 3.7) * GL.length)]).join('');
+  const scale = dark ? '?' : rv ? '10' + glitch(2) + ' m' : mv ? '10^? m' : '10' + sup(Math.round(z)) + ' m';
+  const lines = [['evren.js', '#fff'], [`ölçek  ${scale}`], [`büyüme ×${rv ? (dark ? '?' : glitch(3)) : '10' + sup(Math.max(0, Math.round(z - STAGES[0].s)))}`], [`t  +${Math.min(t, TEXT).toFixed(1)} s`]];
+  if (dark) g.globalAlpha = .35 * (1 - sstep(TEXT + 7, TEXT + 9, t));
+  g.textAlign = 'right'; if (!dark) g.globalAlpha = .88; g.font = `24px ${MONO}`;
   lines.forEach(([s, c], i) => { g.fillStyle = c || 'rgba(230,235,255,.8)'; g.font = `${i ? 400 : 700} 24px ${MONO}`; g.fillText(s, W - 40, 62 + i * 34); });
 }
 // @sahne son — ya sonrası....
 function drawEnding(g, t) {
-  if (t < TEXT) return;
-  const a = sstep(TEXT, TEXT + 1.3, t);
-  g.textAlign = 'left'; g.font = `300 104px ${SANS}`;
-  const full = 'Ya sonrası....', base = 'Ya sonrası', x0 = CX - g.measureText(full).width / 2;
-  const dots = clamp(Math.floor((t - TEXT - 1.5) / .6) + 1, 0, 4);
-  g.globalAlpha = a; g.fillStyle = '#fff'; g.shadowColor = 'rgba(160,190,255,.8)'; g.shadowBlur = 34;
-  g.fillText(base + '.'.repeat(dots), x0, CY + 30); g.shadowBlur = 0;
+  const u = t - TEXT;
+  g.fillStyle = '#000'; g.globalAlpha = 1; g.fillRect(0, 0, W, HV);
+  if (u < .25) { g.globalAlpha = (1 - u / .25) * .9; g.fillStyle = '#fff'; g.fillRect(0, 0, W, HV); }   // ateşlemenin son çakması
+  const fadeAll = 1 - sstep(7.6, 9.8, u);
+  g.font = `200 96px ${SANS}`; g.textAlign = 'left';
+  const full = 'Ya sonrası....', base = 'Ya sonrası', x0 = CX - g.measureText(full).width / 2, y = CY + 20;
+  let x = x0;
+  [...full].forEach((ch, i) => {
+    const at = i < base.length ? 1.6 + i * .12 : 1.6 + DOTS[i - base.length] - 1.6;
+    const w = g.measureText(ch).width, age = u - at;
+    if (age > 0) {
+      // ilk anlarda titreyerek gelir, sonra yerleşir
+      const flick = age < .35 ? (hash(i * 9 + Math.floor(u * 30)) > .45 ? 1 : .15) : 1;
+      const a = sstep(0, .5, age) * flick * fadeAll;
+      if (age < .4) {
+        g.globalAlpha = a * .5; g.fillStyle = 'rgb(255,80,120)'; g.fillText(ch, x - 4, y);
+        g.fillStyle = 'rgb(80,200,255)'; g.fillText(ch, x + 4, y);
+      }
+      const dotPulse = i >= base.length ? 1 + 1.5 * Math.exp(-age * 5) : 1;
+      g.globalAlpha = Math.min(1, a); g.fillStyle = '#e9ecff';
+      g.shadowColor = 'rgba(150,175,255,.9)'; g.shadowBlur = 22 * dotPulse; g.fillText(ch, x, y); g.shadowBlur = 0;
+    }
+    x += w;
+  });
+  // karanlığın derinliğinde tek bir ışık: yaklaşır... ve söner
+  if (u > 8.4 && u < 11.4) {
+    const p = clamp((u - 8.4) / 2.8), r = lerp(1.5, 14, p * p), a = sstep(8.4, 9.4, u) * (.65 + .35 * Math.sin(u * 7)) * (u > 11.2 ? 0 : 1);
+    g.globalCompositeOperation = 'lighter';
+    glow(g, CX, CY - 40, r * 6, [170, 190, 255], a * .5); glow(g, CX, CY - 40, r * 1.5, [255, 255, 255], a);
+    g.globalCompositeOperation = 'source-over';
+  }
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -900,6 +978,7 @@ function renderFrame(g, t, K) {
   g.setTransform(K, 0, 0, K, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   const z = zAt(t), dz = z - zAt(t - 1 / 30);
   g.save(); g.beginPath(); g.rect(0, 0, W, HV); g.clip();
+  if (t >= TEXT) { drawEnding(g, t); drawHUD(g, t, z); g.restore(); return; }
   drawBackground(g, z, dz, t);
   g.save(); g.translate(CX, CY);
   STAGES.forEach((st, i) => {
@@ -910,7 +989,7 @@ function renderFrame(g, t, K) {
   if (t > T_MV) drawMultiverse(g, t, z);
   g.restore();
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(VIGN, 0, 0);
-  drawLabels(g, t); drawHUD(g, t, z); drawEnding(g, t);
+  drawLabels(g, t); drawHUD(g, t, z);
   g.restore();
 }
 
@@ -938,7 +1017,7 @@ const codeEl = document.getElementById('code');
 const SRC_LINES = document.getElementById('evren').textContent.replace(/^\n+/, '').split('\n');
 const MARK = {};
 SRC_LINES.forEach((l, i) => { const m = l.match(/@sahne (\w+)/); if (m && !(m[1] in MARK)) MARK[m[1]] = i; });
-const SECTIONS = [...STAGES.map((st, i) => [i ? T[i] - 1.2 : 0, st.k]), [T_U + 3, 'coklu'], [TT, 'agac'], [TEXT - .5, 'son']];
+const SECTIONS = [...STAGES.map((st, i) => [i ? T[i] - 1.2 : 0, st.k]), [T_U + 3, 'coklu'], [TT, 'agac'], [REVEAL, 'bilinmeyen']];
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const TOK = /(\/\/.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`[^`]*`?)|\b(const|let|var|function|return|for|if|else|new|of|in|while|continue|break|true|false|null)\b|\b(\d+\.?\d*(?:e-?\d+)?)\b|\b([A-Za-z_$][\w$]*)(?=\()/g;
 function hl(s) {
@@ -985,10 +1064,48 @@ const audio = new Audio('muzik.mp3');
 audio.preload = 'auto';
 const ctl = document.getElementById('ctl'), againBtn = document.getElementById('again'), muteBtn = document.getElementById('mute');
 muteBtn.addEventListener('click', () => {
-  audio.muted = !audio.muted;
+  audio.muted = !audio.muted; if (sfxOut) sfxOut.gain.value = audio.muted ? 0 : 1;
   document.getElementById('wave').style.display = audio.muted ? 'none' : '';
   muteBtn.setAttribute('aria-label', audio.muted ? 'Sesi aç' : 'Sesi kapat');
 });
+
+/* ---------- karanlık için ses efektleri (Web Audio ile üretilir) ---------- */
+let ac = null, sfxOut = null;
+function initSfx() {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (!sfxOut) { sfxOut = ac.createGain(); sfxOut.connect(ac.destination); } } catch (e) { ac = null; }
+}
+function boom() {             // karartma: derin bir düşüş
+  if (!ac) return; const n = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(70, n); o.frequency.exponentialRampToValueAtTime(24, n + 2.6);
+  g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.9, n + .02); g.gain.exponentialRampToValueAtTime(.001, n + 3.2);
+  o.connect(g); g.connect(sfxOut); o.start(n); o.stop(n + 3.3);
+  const b = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+  const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), ng = ac.createGain();
+  s.buffer = b; lp.type = 'lowpass'; lp.frequency.value = 180; ng.gain.value = .6;
+  s.connect(lp); lp.connect(ng); ng.connect(sfxOut); s.start(n);
+}
+function heartbeat() {        // her nokta bir kalp atışı
+  if (!ac) return; const n = ac.currentTime;
+  [[0, .55], [.2, .35]].forEach(([dt, v]) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(62, n + dt); o.frequency.exponentialRampToValueAtTime(38, n + dt + .16);
+    g.gain.setValueAtTime(0, n + dt); g.gain.linearRampToValueAtTime(v, n + dt + .012); g.gain.exponentialRampToValueAtTime(.001, n + dt + .25);
+    o.connect(g); g.connect(sfxOut); o.start(n + dt); o.stop(n + dt + .3);
+  });
+}
+function shimmer() {          // uzaktaki ışık: ince, soğuk bir tını
+  if (!ac) return; const n = ac.currentTime;
+  [1760, 2637].forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+    o.frequency.value = f; lfo.frequency.value = 5 + i; lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(.03 / (i + 1), n + 2.2); g.gain.setValueAtTime(.03 / (i + 1), n + 2.75); g.gain.linearRampToValueAtTime(0, n + 2.8);
+    o.connect(g); g.connect(sfxOut); o.start(n); lfo.start(n); o.stop(n + 2.9); lfo.stop(n + 2.9);
+  });
+}
+const CUES = [[TEXT, boom], ...DOTS.map(d => [TEXT + d, heartbeat]), [TEXT + 8.4, shimmer]];
+let cueIdx = 0, blanked = false;
 
 /* ---------- akış ---------- */
 let T0 = 0, playing = false;
@@ -996,7 +1113,7 @@ let T0 = 0, playing = false;
 audio.addEventListener('playing', () => { if (playing) T0 = performance.now() - audio.currentTime * 1000; });
 function startShow() {
   try { audio.currentTime = 0; const pr = audio.play(); if (pr) pr.catch(() => {}); } catch (e) {}
-  T0 = performance.now(); playing = true;
+  T0 = performance.now(); playing = true; cueIdx = 0; blanked = false; initSfx();
   document.getElementById('ui').classList.add('gone');
   codeEl.classList.add('on'); codeEl.innerHTML = ''; curDiv = null; cLine = 0; secIdx = -1; typing = true;
   againBtn.hidden = true;
@@ -1013,6 +1130,11 @@ function frame(now) {
   if (playing && !audio.paused && !audio.ended && Math.abs(audio.currentTime - t) > .25 && audio.currentTime > 0) { T0 = now - audio.currentTime * 1000; t = audio.currentTime; }
   if (playing && t >= END) { t = END; if (againBtn.hidden) againBtn.hidden = false; typing = false; }
   renderFrame(ctx, playing ? t : .2 + Math.sin(now / 2400) * .15, K);
+  while (playing && cueIdx < CUES.length && t >= CUES[cueIdx][0]) { if (t - CUES[cueIdx][0] < .5) CUES[cueIdx][1](); cueIdx++; }
+  if (playing && t >= TEXT && !blanked) {   // kod da susar: geriye yalnızca yanıp sönen imleç kalır
+    blanked = true; typing = false;
+    codeEl.innerHTML = '<div class="ln"><i>?</i><b><span class="cur"></span></b></div>';
+  }
   typeCode(dt, t);
   requestAnimationFrame(frame);
 }

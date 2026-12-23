@@ -29,6 +29,8 @@ const A = [
     return [P(lerp(-1.62, 0, i) - 1.75 * o, .8, -1 + g), P(lerp(1.62, 0, i) + 2.0 * o, .8, lerp(.6, 11.6, g), -.1 - .1 * o)]; }],
   [18.7, b => { const w = Math.sin((b - 18.7) * Math.PI); return [P(-1.75 + .14 * w, .8, 0), P(1.98 + .14 * w, .8, 0, -.2 + .09 * w)]; }],
 ];
+/* sahnedeki ışık, toz ve kamera olaylarının zamanı (ölçü) */
+export const Z = { kE: [16, 16.8], kGeri: [18.4, 19], kalp: 13.3, sicak: [15.2, 15.8], akis: [[11.7, 12.3], [13, 13.5]], sac: [16.8, 2.6], ecl: [[16.25, 16.8], [17.75, 18.25]], isik: [[15.8, 16.7], [17.8, 18.6]], elmas: [16.62, 17.86], kam: [[15.7, 17], [17.8, 19.2]], yor: [6.5, 10], hiza: [[15.6, 16.8], [17.7, 18.8]], kuyruk: [10.6, 3.6], ac: [0, .7], kapa: .75 };
 export function pose(b) {
   let i = 0; while (i + 1 < A.length && b >= A[i + 1][0]) i++;
   let r = A[i][1](b);

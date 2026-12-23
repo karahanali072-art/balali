@@ -3,10 +3,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BARS, RS, RM, TAU, clamp, lerp, ease, bump, heart, heartU, pose } from './koreografi.js';
 import * as G from './glsl.js';
 
-const Q = new URLSearchParams(location.search), W = 1080, H = 1920;
+const Q = new URLSearchParams(location.search), { BARS, RS, RM, TAU, Z, clamp, lerp, ease, bump, heart, heartU, pose } = await import(Q.get('k') === '15' ? './koreografi15.js' : './koreografi.js');
+const W = 1080, H = 1920;
 const V3 = THREE.Vector3, rnd = (s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(2027);
 const R = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 R.setSize(W, H); R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; document.body.append(R.domElement);
@@ -115,41 +115,41 @@ const fin = new ShaderPass(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { va
 
 /* kare */
 let done = 0, barS = 3.81; const sp = new V3(), mp = new V3();
-function place(b) { const [s, m] = pose(b), t = b * barS, k = ease(15.7, 17, b) * (1 - ease(17.8, 19.2, b));
-  cam.position.set(.28 * Math.sin(t * .09), .22 * Math.cos(t * .075) - .1 + .5 * k, DIST - 4.2 * k - .9 * bump(6.5, 10, b)); cam.lookAt(0, .5 * k, 0);
+function place(b) { const [s, m] = pose(b), t = b * barS, k = ease(...Z.kam[0], b) * (1 - ease(...Z.kam[1], b));
+  cam.position.set(.28 * Math.sin(t * .09), .22 * Math.cos(t * .075) - .1 + .5 * k, DIST - 4.2 * k - .9 * bump(...Z.yor, b)); cam.lookAt(0, .5 * k, 0);
   sun.position.set(s.x, s.y, s.z); moon.position.set(m.x, m.y, m.z);
   /* tutulmada kamera, ay ve güneş aynı doğruda */
-  const g = ease(15.6, 16.8, b) * (1 - ease(17.7, 18.8, b)); if (g > 0) { const f = (cam.position.z - m.z) / (cam.position.z - s.z); moon.position.x += g * (cam.position.x - s.x) * (1 - f); moon.position.y += g * (cam.position.y - s.y) * (1 - f); }
+  const g = ease(...Z.hiza[0], b) * (1 - ease(...Z.hiza[1], b)); if (g > 0) { const f = (cam.position.z - m.z) / (cam.position.z - s.z); moon.position.x += g * (cam.position.x - s.x) * (1 - f); moon.position.y += g * (cam.position.y - s.y) * (1 - f); }
   moon.rotation.set(m.pitch, m.yaw, m.roll); return [s, m]; }
 function dustUpdate(t, b, s, m) {
   let n = 0; const put = (x, y, z, r, g, bl, a, sz) => { if (a < .004 || n >= ND) return; dP[n * 3] = x; dP[n * 3 + 1] = y; dP[n * 3 + 2] = z; dC[n * 3] = r * a; dC[n * 3 + 1] = g * a; dC[n * 3 + 2] = bl * a; dS[n++] = sz; };
-  const kE = ease(16, 16.8, b), fadeH = (1 - .55 * kE + .3 * ease(18.4, 19, b));
-  if (b > 13.3) { const u0 = heartU(b); for (let i = 0; i < 9000; i++) { const q = dR[i], sd = i & 1 ? 1 : -1, u = Math.PI * (1 - (i / 9000 * 1 + q[0] * .0004)); if (u < u0) continue;
-    const p = heart(u, sd), age = (u - u0), w = .05 + .17 * q[1] ** 2 * (1 + .4 * ease(0, 1.4, age)), hot = Math.exp(-age * 5) * (1 - ease(15.2, 15.8, b)), tw = .55 + .45 * Math.sin(t * (.6 + q[2] * 1.6) + q[3] * TAU), a = (.10 + .9 * q[2] ** 7) * tw * fadeH + hot * .7;
+  const kE = ease(...Z.kE, b), fadeH = (1 - .55 * kE + .3 * ease(...Z.kGeri, b));
+  if (b > Z.kalp) { const u0 = heartU(b); for (let i = 0; i < 9000; i++) { const q = dR[i], sd = i & 1 ? 1 : -1, u = Math.PI * (1 - (i / 9000 * 1 + q[0] * .0004)); if (u < u0) continue;
+    const p = heart(u, sd), age = (u - u0), w = .05 + .17 * q[1] ** 2 * (1 + .4 * ease(0, 1.4, age)), hot = Math.exp(-age * 5) * (1 - ease(...Z.sicak, b)), tw = .55 + .45 * Math.sin(t * (.6 + q[2] * 1.6) + q[3] * TAU), a = (.10 + .9 * q[2] ** 7) * tw * fadeH + hot * .7;
     const dx = Math.sin(t * .22 + q[3] * TAU + u * 3) * .05, dy = Math.cos(t * .19 + q[0] * TAU + u * 2) * .05;
     sd < 0 ? put(p.x + q[4] * w * 2 + dx, p.y + q[5] * w * 2 + dy, -1.5, 1.5, .78, .32, a, 5 + 7 * q[2] ** 6) : put(p.x + q[4] * w * 2 + dx, p.y + q[5] * w * 2 + dy, -1.5, .72, .92, 1.5, a, 5 + 7 * q[2] ** 6); } }
-  const L = ease(11.7, 12.3, b) * (1 - ease(13, 13.5, b));
+  const L = ease(...Z.akis[0], b) * (1 - ease(...Z.akis[1], b));
   if (L > 0) for (let i = 9000; i < 12500; i++) { const q = dR[i], f = (q[0] + t * (.05 + .02 * q[1])) % 1, wv = Math.sin(f * 7 - t * .9) * .45 * Math.sin(Math.PI * f), e = f * f * (3 - 2 * f), dx = m.x - s.x, dy = m.y - s.y, l = Math.hypot(dx, dy) || 1, sw = (.10 + .30 * q[1] ** 2) * (.35 + Math.sin(Math.PI * f));
     put(lerp(s.x, m.x, e) - dy / l * (wv + q[4] * sw), lerp(s.y, m.y, e) + dx / l * (wv + q[5] * sw), lerp(s.z, m.z, e) - .4 + q[4] * .3, lerp(1.6, .8, f), lerp(.72, .95, f), lerp(.25, 1.5, f), L * Math.sin(Math.PI * f) * (.12 + .8 * q[2] ** 5), 5 + 6 * q[2] ** 6); }
-  for (let i = 12500; i < ND; i++) { const q = dR[i], f = (b - 16.8 - q[3] * .35) / 2.6; if (f <= 0 || f >= 1) continue; const a = q[0] * TAU, r = RS + (1.0 + 7 * q[1]) * (1 - (1 - f) ** 3);
+  for (let i = 12500; i < ND; i++) { const q = dR[i], f = (b - Z.sac[0] - q[3] * .35 * Z.sac[1] / 2.6) / Z.sac[1]; if (f <= 0 || f >= 1) continue; const a = q[0] * TAU, r = RS + (1.0 + 7 * q[1]) * (1 - (1 - f) ** 3);
     put(Math.cos(a) * r, .8 + Math.sin(a) * r - .5 * f * f, 1 + q[4], 1.4, .95 - .25 * q[2], .75 - .1 * q[2], Math.min(1, f * 9) * (1 - f) ** 1.4 * (.12 + .9 * q[2] ** 6), 4 + 6 * q[2] ** 6); }
   dG.setDrawRange(0, n); for (const k of ['position', 'aC', 'aS']) dG.attributes[k].needsUpdate = true;
 }
 function render(t, b, i) {
-  const [s, m] = place(b), ecl = ease(16.25, 16.8, b) * (1 - ease(17.75, 18.25, b)); shapeHat(); U.uT.value = t; uE.value = ecl;
+  const [s, m] = place(b), ecl = ease(...Z.ecl[0], b) * (1 - ease(...Z.ecl[1], b)); shapeHat(); U.uT.value = t; uE.value = ecl;
   sun.rotation.set(.12, t * .035, .13); cor.position.copy(sun.position); uRot.value = t * .006;
-  const al = 1 - ease(15.8, 16.7, b) + ease(17.8, 18.6, b); /* ışığı biraz kameraya al: ayın yüzü seçilsin */
+  const al = 1 - ease(...Z.isik[0], b) + ease(...Z.isik[1], b); /* ışığı biraz kameraya al: ayın yüzü seçilsin */
   U.uSun.value.copy(sun.position).add(new V3(0, .3 * al, al * (Math.max(3.1, moon.position.z - sun.position.z + 2.4)))); U.uAmb.value = lerp(.13, .26, ecl); sky.material.uniforms.uDim.value = 1 - .25 * ecl;
   cor.quaternion.copy(cam.quaternion);
   sky.position.x = .9 * Math.sin(t * .02) - .3; earth.rotation.set(.35, 2.2 + t * .012, .3);
   for (const o of rocks) { let x = o.x + t * o.v; x = ((x + 9) % 18 + 18) % 18 - 9; o.m.position.set(x, o.y + x * .16, o.z); o.m.rotation.set(o.r[0] + t * o.r[2], o.r[1] + t * o.r[3], 0); }
-  const q = clamp((b - 10.6) / 3.6, 0, 1); comet.material.uniforms.uA.value = Math.sin(Math.PI * q) ** .6; comet.position.set(lerp(14, -9, q), lerp(10.5, 1.5, q), -18);
+  const q = clamp((b - Z.kuyruk[0]) / Z.kuyruk[1], 0, 1); comet.material.uniforms.uA.value = Math.sin(Math.PI * q) ** .6; comet.position.set(lerp(14, -9, q), lerp(10.5, 1.5, q), -18);
   dustUpdate(t, b, s, m);
   /* elmas yüzük */
-  const dr = Math.exp(-(((b - 16.62) / .06) ** 2)) + Math.exp(-(((b - 17.86) / .07) ** 2)); bloom.strength = .36 + .1 * dr - .16 * ecl;
-  ring.visible = dr > .01; ring.position.set(sun.position.x - RS * .86, sun.position.y + RS * .5, moon.position.z + 1.5).multiplyScalar(1); ring.material.uniforms.uA.value = dr * .2;
+  const dr = Math.exp(-(((b - Z.elmas[0]) / .06) ** 2)) + Math.exp(-(((b - Z.elmas[1]) / .07) ** 2)); bloom.strength = .36 + .1 * dr - .16 * ecl;
+  ring.visible = dr > .01; ring.position.set(sun.position.x + RS * .86 * (b < 3 && BARS === 4 ? 1 : -1), sun.position.y + RS * .5, moon.position.z + 1.5).multiplyScalar(1); ring.material.uniforms.uA.value = dr * .2;
   const vs = (DIST - moon.position.z - 1.5) / (DIST - sun.position.z); ring.position.x *= vs; ring.position.y = cam.position.y + (ring.position.y - cam.position.y) * vs; ring.quaternion.copy(cam.quaternion);
-  fin.uniforms.uF.value = ease(0, .7, b) * (1 - ease(BARS - .75, BARS - .08, b)); fin.uniforms.uN.value = i % 61; comp.render();
+  fin.uniforms.uF.value = ease(...Z.ac, b) * (1 - ease(BARS - Z.kapa, BARS - .01, b)); fin.uniforms.uN.value = i % 61; comp.render();
 }
 const ring = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), mat({ vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float uA;void main(){float r=length(v);float s=exp(-abs(v.y)*70.)*exp(-abs(v.x)*3.5)+exp(-abs(v.x)*70.)*exp(-abs(v.y)*5.);gl_FragColor=vec4(vec3(1.,.95,.86)*(exp(-r*r*130.)*9.+exp(-r*9.)*.9+s*.8)*uA*(1.-smoothstep(.7,1.,r)),1.);}', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }, { uA: { value: 0 } })); scene.add(ring);
 window.kare = async (i, fps, bar) => { barS = bar;

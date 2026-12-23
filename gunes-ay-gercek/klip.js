@@ -64,32 +64,34 @@ const uPom = { value: new V3() }, POM = .215;
 const under = mat({ vertexShader: 'varying vec3 vW,vN;varying float vH,vS;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;vH=.25;vS=.5;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: G.FUR_F });
 const tor = new THREE.Mesh(new THREE.TorusGeometry(.79 * RM, .11 * RM, 20, 90).rotateX(Math.PI / 2), under); tor.position.y = .635 * RM; hat.add(tor);
 const pomS = new THREE.Mesh(new THREE.SphereGeometry(POM * .74 * RM, 24, 18), under); hat.add(pomS);
+/* Şapka mekaniği: ponpon, şapkanın ortasına bağlı sönümlü bir sarkaç; kumaş ona doğru sabit uzunlukta düzgün bir kavisle bükülür. */
+const HL = 2.12, PL = 1.15 * RM * .8, REST_D = new V3(Math.sin(1.55), Math.cos(1.55), .16).normalize(), PIV = new V3(0, .95 * RM, 0), UC = {};
 function simHat(dt) {
-  moon.updateMatrixWorld(true); const M = hat.matrixWorld;
-  if (!nd) { nd = REST.map(p => p.clone().applyMatrix4(M)); pv = nd.map(p => p.clone()); }
-  const n = 4, h = dt / n, t = new V3(), v = new V3();
-  for (let s = 0; s < n; s++) {
-    for (let i = 0; i < NS; i++) {
-      t.copy(REST[i]).applyMatrix4(M); if (i < 3) { pv[i].copy(nd[i]); nd[i].copy(t); continue; }
-      const u = (i - 2) / (NS - 3), K = lerp(300, 20, Math.sqrt(u));
-      v.copy(nd[i]).sub(pv[i]).multiplyScalar(Math.exp(-2.6 * h)); pv[i].copy(nd[i]); nd[i].add(v).addScaledVector(t.sub(nd[i]), K * h * h);
-    }
-    for (let k = 0; k < 6; k++) for (let i = 3; i < NS; i++) { t.copy(nd[i]).sub(nd[i - 1]); const L = t.length(); nd[i].addScaledVector(t, (SEG - L) / L * (i === 3 ? 1 : .6)); if (i > 3) nd[i - 1].addScaledVector(t, -(SEG - L) / L * .4); }
-    for (let i = 7; i < NS; i++) { t.copy(nd[i]).sub(moon.position); const L = t.length(), m = RM * lerp(1.12, 1.27, (i - 7) / (NS - 8)); if (L < m) nd[i].addScaledVector(t, m / L - 1); }
-  }
+  moon.updateMatrixWorld(true); const M = hat.matrixWorld, piv = PIV.clone().applyMatrix4(M), aim = REST_D.clone().transformDirection(M).add(new V3(0, -.38, 0)).normalize();
+  if (!nd) { nd = []; UC.p = piv.clone(); UC.a = aim.clone(); UC.b = aim.clone().multiplyScalar(PL).add(piv); UC.vb = new V3(); UC.c = UC.b.clone(); UC.vc = new V3(); }
+  const n = 8, h = dt / n, stepP = piv.clone().sub(UC.p).divideScalar(n), p = UC.p.clone(), t = new V3(), ai = new V3(), r = new V3();
+  const bob = (x, v, tx, K, C) => { x.addScaledVector(stepP, .66); /* ataletin bir kısmı: ay savrulunca uç geride kalır */ v.addScaledVector(t.copy(tx).sub(x), K * h).multiplyScalar(Math.exp(-C * h)); x.addScaledVector(v, h); r.copy(x).sub(p); const L = r.length() || 1; r.divideScalar(L); x.copy(p).addScaledVector(r, PL); v.addScaledVector(r, -v.dot(r)); };
+  for (let i = 1; i <= n; i++) { p.add(stepP); ai.copy(UC.a).lerp(aim, i / n).normalize(); bob(UC.b, UC.vb, ai.multiplyScalar(PL).add(p), 44, 3.6); bob(UC.c, UC.vc, UC.b, 95, 8); }
+  UC.p.copy(piv); UC.a.copy(aim);
 }
 const inv = new THREE.Matrix4();
 function shapeHat() {
-  inv.copy(hat.matrixWorld).invert(); const pts = nd.map(p => p.clone().applyMatrix4(inv)), cv = new THREE.CatmullRomCurve3(pts), T = new V3(), A = new V3(1, 0, 0), B = new V3(), p = new V3();
+  inv.copy(hat.matrixWorld).invert(); const bend = q => { const d = q.clone().sub(UC.p).transformDirection(inv), y = Math.hypot(d.x, d.z) || 1e-5, th = 2.85 * Math.tanh(1.5 * Math.acos(clamp(d.y, -1, 1)) / 2.3); return [th * d.x / y, th * d.z / y]; };
+  const b1 = bend(UC.b), b2 = bend(UC.c); let pts, turn; /* ponpon aya veya kürke değecekse kavis tam gerektiği kadar açılır */
+  const curve = damp => { const q = new V3(0, .60, 0), M2 = 65; pts = [q.clone().multiplyScalar(RM)];
+    for (let i = 1; i <= M2; i++) { const s = (i - .5) / M2, m = s * s, bx = lerp(b1[0], b2[0], m) * damp, bz = lerp(b1[1], b2[1], m) * damp, B0 = Math.hypot(bx, bz) || 1e-5, an = B0 * Math.pow(s, 1.45), ds = HL / M2; q.x += Math.sin(an) * bx / B0 * ds; q.y += Math.cos(an) * ds; q.z += Math.sin(an) * bz / B0 * ds; if (i % 5 === 0) pts.push(q.clone().multiplyScalar(RM)); turn = [bx / B0, bz / B0, B0]; }
+    return Math.min(Math.hypot(q.x, q.y + .356, q.z) - 1.25 - POM * 1.05, Math.max(Math.hypot(q.x, q.z) - .90 - POM, q.y - .80 - POM)); };
+  if (curve(1) < 0) { let lo = .3, hi = 1; for (let i = 0; i < 12; i++) { const c = (lo + hi) / 2; curve(c) < 0 ? hi = c : lo = c; } curve(lo); }
+  const cv = new THREE.CatmullRomCurve3(pts), T = new V3(), A = new V3(1, 0, 0), B = new V3(), p = new V3();
   for (let j = 0; j <= NV; j++) {
     const s = j / NV; cv.getPoint(s, p); cv.getTangent(s, T); if (j < 3) T.set(0, 1, 0); A.addScaledVector(T, -A.dot(T)).normalize(); B.crossVectors(T, A);
-    const r = RM * (.80 * Math.pow(1 - s, .95) + .075 * s) * (1 + .05 * Math.sin(Math.PI * Math.min(1, s * 1.5)));
-    for (let i = 0; i <= NU; i++) { const a = i / NU * TAU, q = j * (NU + 1) + i, w = 1 + hN3[q] * .16 * Math.sin(Math.PI * clamp(s, 0, 1)) + .022 * Math.sin(s * 46 + 1.6 * Math.cos(a)) * bump(.18, .85, s), c = Math.cos(a) * r * w, d = -Math.sin(a) * r * w;
+    const nx = new V3(turn[0], 0, turn[1]).addScaledVector(T, -(turn[0] * T.x + turn[1] * T.z)).normalize(), r = RM * (.80 * Math.pow(1 - s, .95) + .075 * s) * (1 + .05 * Math.sin(Math.PI * Math.min(1, s * 1.5)));
+    for (let i = 0; i <= NU; i++) { const a = i / NU * TAU, q = j * (NU + 1) + i, c0 = Math.cos(a), d0 = -Math.sin(a), inn = clamp((A.x * c0 + B.x * d0) * nx.x + (A.y * c0 + B.y * d0) * nx.y + (A.z * c0 + B.z * d0) * nx.z, 0, 1), w = 1 + hN3[q] * .10 * Math.sin(Math.PI * s) + .055 * inn * turn[2] / 2.4 * Math.sin(s * 44 + .8 * Math.sin(a * 2)) * bump(.22, .95, s), c = c0 * r * w, d = d0 * r * w; /* kıvrımlar bükülmenin iç tarafında */
       hP[q * 3] = p.x + A.x * c + B.x * d; hP[q * 3 + 1] = p.y + A.y * c + B.y * d; hP[q * 3 + 2] = p.z + A.z * c + B.z * d; }
   }
   hG.attributes.position.needsUpdate = true; hG.computeVertexNormals();
   const N = hG.attributes.normal; for (let j = 0; j <= NV; j++) { const a = j * (NU + 1), b = a + NU; for (let k = 0; k < 3; k++) { const m = N.array[a * 3 + k] + N.array[b * 3 + k]; N.array[a * 3 + k] = N.array[b * 3 + k] = m; } }
-  uPom.value.copy(pts[NS - 1]).addScaledVector(T, POM * .5 * RM); pomS.position.copy(uPom.value);
+  uPom.value.copy(pts[pts.length - 1]).addScaledVector(T, POM * .5 * RM); pomS.position.copy(uPom.value);
 }
 
 const lv = 'varying vec3 vO,vW,vN;varying vec2 vU;void main(){vU=uv;vO=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}';
@@ -217,4 +219,5 @@ window.kare = async (i, fps) => {
   render(i / fps, i, fps);
   const bl = await new Promise(r => R.domElement.toBlob(r, 'image/jpeg', .97)), u = new Uint8Array(await bl.arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 32768) s += String.fromCharCode.apply(null, u.subarray(k, k + 32768)); return btoa(s);
 };
+window.olcum = fps => { const r = []; let l = -1; nd = null; for (let i = 0; i < 453; i++) { const s = place(i / fps); if (s !== l) nd = null; simHat(1 / fps); shapeHat(); const v = hP.slice((NU + 1) * 40 * 3, (NU + 1) * 40 * 3 + 3); r.push([s === l ? 1 : 0, ...uPom.value.toArray().map(x => x / RM), ...v]); l = s; } nd = null; return r; };
 window.hazir = true;

@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
 const A = {}; process.argv.slice(2).forEach((a, i, l) => { if (a.startsWith('--')) A[a.slice(2)] = l[i + 1]; });
 const FPS = +A.fps || 30, bar = 240 / (+A.bpm || 63), total = A.klip ? Math.round(15.1 * FPS) : Math.round((A.kisa ? 4 : 20) * bar * FPS), out = A.cikti || 'gunes-ay-gercek-yuksek.mp4', N = +A.parca || 4;
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
 (async () => {
   const sv = http.createServer((q, r) => { const f = path.join(__dirname, path.normalize(decodeURI(q.url.split('?')[0]))); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0, '127.0.0.1'); await new Promise(r => sv.on('listening', r));
   const open = async () => { const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await br.newPage({ viewport: { width: 1080, height: 1920 } }); p.setDefaultTimeout(0);

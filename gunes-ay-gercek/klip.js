@@ -114,6 +114,21 @@ dG.setAttribute('position', new THREE.BufferAttribute(dP, 3)); dG.setAttribute('
 const dust = new THREE.Points(dG, mat({ vertexShader: 'attribute vec3 aC;attribute float aS;varying vec3 c;void main(){c=aC;vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=aS*42./-v.z;}', fragmentShader: 'varying vec3 c;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c*exp(-d*d*4.5)*(1.-smoothstep(.8,1.,d)),1.);}', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); dust.frustumCulled = false; scene.add(dust);
 const ring = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), mat({ vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float uA;void main(){float r=length(v);float s=exp(-abs(v.y)*70.)*exp(-abs(v.x)*3.5)+exp(-abs(v.x)*70.)*exp(-abs(v.y)*5.);gl_FragColor=vec4(vec3(1.,.95,.86)*(exp(-r*r*130.)*9.+exp(-r*9.)*.9+s*.8)*uA*(1.-smoothstep(.7,1.,r)),1.);}', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }, { uA: { value: 0 } })); scene.add(ring);
 
+/* söz yazıları: sahnenin içinde durur, kamerayla savrulur, önünden geçen ay onları örter */
+const SOZ = await fetch('sozler.json').then(r => r.ok ? r.json() : []).catch(() => []);
+await Promise.all([['El', 'el'], ['Baslik', 'baslik']].map(([n, f]) => new FontFace(n, `url(yazi/${f}.woff2)`).load().then(x => document.fonts.add(x))));
+const YAZI = SOZ.map(([w, st, ad, a, b, x, y, h, z]) => {
+  const el = st.toLowerCase() === 'e', gold = st === 'E' || st === 'B', F = 300, fnt = `${F}px ${el ? 'El' : 'Baslik'}`, c = document.createElement('canvas'), g = c.getContext('2d'); g.font = fnt;
+  const pad = 130, tw = g.measureText(w).width; c.width = Math.ceil(tw + pad * 2); c.height = 620; g.font = fnt; g.textBaseline = 'alphabetic';
+  g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 34; g.shadowOffsetX = 8; g.shadowOffsetY = 12; g.fillStyle = '#000'; g.fillText(w, pad, 400); g.shadowColor = 'transparent';
+  if (gold) { const d = g.createLinearGradient(0, 170, 0, 440); [[0, '#ffe9c0'], [.28, '#f9b552'], [.52, '#b8641c'], [.60, '#ffd596'], [.80, '#e88f30'], [1, '#93480f']].forEach(q => d.addColorStop(...q)); g.fillStyle = d; } else g.fillStyle = '#fff'; g.fillText(w, pad, 400);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter;
+  const s = h / 620 * 1.25, m = new THREE.Mesh(new THREE.PlaneGeometry(c.width * s, 620 * s), new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uP: { value: 0 }, uO: { value: 1 }, uG: { value: gold ? 1.2 : 1.35 }, uK: { value: new V3(...(gold ? [1, .52, .16] : [.85, .92, 1])) } }, transparent: true, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 v;uniform sampler2D t;uniform float uP,uO,uG;uniform vec3 uK;void main(){float a=smoothstep(0.,.45,uP*1.45-v.x);float b=(1.-a)*5.;vec4 c=texture2D(t,v,b);float h=texture2D(t,v,5.4).a*.55+texture2D(t,v,6.4).a*.45;vec2 ed=smoothstep(vec2(0.),vec2(.16,.34),v)*smoothstep(vec2(0.),vec2(.16,.34),1.-v);h*=ed.x*ed.y;float l=max(max(c.r,c.g),c.b);vec3 k=pow(c.rgb,vec3(1.9))*uG*(1.+1.4*(1.-a));gl_FragColor=vec4((k+uK*h*.07*(1.+2.*(1.-uP)))*a*uO,max(c.a*(l>.02?1.:.8),0.)*a*uO);}`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+  m.renderOrder = 5; scene.add(m); return { m, ad, a, b, x, y, z }; });
+function yazilar(t, S, pl) { for (const o of YAZI) { const u = o.m.material.uniforms, on = S.ad === o.ad && t >= o.a; o.m.visible = on; if (!on) continue; const p = seg(t, o.a, o.a + .34), q = 1 - (1 - p) ** 3, out = 1 - ease(o.b, o.b + .16, t); u.uP.value = q; u.uO.value = out; if (out <= 0) o.m.visible = false;
+  o.m.position.set(o.x + .02 * Math.sin(t * 1.7 + o.x), o.y - .35 * (1 - q) + .03 * (t - o.a), o.z + .5 * (t - o.a)); o.m.scale.setScalar(1 + .10 * (1 - q) + .015 * pl); o.m.rotation.z = .035; } }
+
 /* görüntü zinciri: sahne -> kamera bulanıklığı -> ışıma -> erime + ton */
 const comp = new EffectComposer(R, new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 })); comp.addPass(new RenderPass(scene, cam));
 const vs = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -188,6 +203,7 @@ function render(t, n, fps) {
     for (let j = 5600; j < ND; j++) { const d = dR[j], f = (t - 12.31 - d[3] * .10) / 3.4; if (f <= 0 || f >= 1) continue; const a = d[0] * TAU, r = RS + (.6 + 9.5 * d[1]) * (1 - (1 - f) ** 4); put(Math.cos(a) * r, .6 + Math.sin(a) * r - .5 * f * f, 1 + d[4], 1.4, .95 - .25 * d[2], .72, Math.min(1, f * 25) * (1 - f) ** 1.3 * (.14 + 1.0 * d[2] ** 5), 4 + 7 * d[2] ** 6); }
   }
   dG.setDrawRange(0, c); for (const a of ['position', 'aC', 'aS']) dG.attributes[a].needsUpdate = true;
+  yazilar(t, S, pl);
   /* patlama anındaki elmas yüzük */
   const dr = ecl ? Math.exp(-(((t - 12.31) / .085) ** 2)) * 1.0 + .25 * fall * (t > 12.31 ? 1 : 0) : 0; ring.visible = dr > .01; ring.material.uniforms.uA.value = dr * .42; ring.position.set(1.25, sun.position.y + .95, 14).multiply(new V3((cam.position.z - 14) / cam.position.z, (cam.position.z - 14) / cam.position.z, 1)); ring.quaternion.copy(cam.quaternion);
   /* kamera hızından bulanıklık (180° örtücü) */

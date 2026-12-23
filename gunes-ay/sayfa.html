@@ -1,0 +1,87 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Güneş ile Ay</title><style>body{margin:0;background:#000}</style>
+<canvas id="out" width="1080" height="1920"></canvas>
+<script src="ortak.js"></script><script src="sahne.js"></script>
+<script>
+const art = mk(1080, 1500);
+const FRAG = `precision highp float;
+uniform sampler2D uS, uA;
+uniform vec2 uRes, uGrid;
+uniform float uN;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes; uv.y = 1.0 - uv.y;
+  vec2 g = uv * uGrid, cell = floor(g), f = fract(g);
+  vec2 c = (cell + 0.5) / uGrid, o = 0.25 / uGrid;
+  vec3 col = (texture2D(uS, c - o).rgb + texture2D(uS, c + o).rgb
+            + texture2D(uS, c + vec2(o.x, -o.y)).rgb + texture2D(uS, c + vec2(-o.x, o.y)).rgb) * 0.25;
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  float gi = floor(clamp(sqrt(l) * uN * 1.12, 0.0, uN - 1.0));
+  float m = texture2D(uA, vec2((gi + f.x) / uN, f.y)).r;
+  vec3 o3 = col * (0.36 + 1.5 * m) + col * col * 0.3;
+  float scan = 0.94 + 0.06 * sin(gl_FragCoord.y * 1.5708);
+  gl_FragColor = vec4(o3 * scan, 1.0);
+}`;
+const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const GLYPHS = " .`:-=+*cxo%#@";
+
+let gl = null, U = {}, texS, texA;
+function initGL() {
+  try { gl = art.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false }); } catch (e) { gl = null; }
+  if (!gl) return;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  try {
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    for (const n of ['uS', 'uA', 'uRes', 'uGrid', 'uN']) U[n] = gl.getUniformLocation(pr, n);
+    const tex = (unit) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; };
+    texA = tex(1);
+    const N = GLYPHS.length, a = mk(N * 32, 32), ax = a.getContext('2d');
+    ax.fillStyle = '#000'; ax.fillRect(0, 0, a.width, 32);
+    ax.fillStyle = '#fff'; ax.font = 'bold 30px Menlo, Consolas, "DejaVu Sans Mono", monospace'; ax.textAlign = 'center'; ax.textBaseline = 'middle';
+    for (let i = 0; i < N; i++) ax.fillText(GLYPHS[i], i * 32 + 16, 17);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, a);
+    texS = tex(0);
+    gl.uniform1i(U.uS, 0); gl.uniform1i(U.uA, 1); gl.uniform1f(U.uN, N);
+  } catch (e) { gl = null; }
+}
+
+initGL(); if (!gl) throw new Error('WebGL yok');
+gl.viewport(0, 0, 1080, 1500);
+const out = document.getElementById('out'), ox = out.getContext('2d');
+/* altta akan kod: sahnenin kendi kaynağı */
+const LINES = [heart, pose, drawHat, simTip, paintMoon, drawFace, drawRays, drawScene].map(String).join('\n\n').split('\n').flatMap(l => { const r = []; for (let s = l; ; s = '    ' + s.slice(92)) { r.push(s.slice(0, 92)); if (s.length <= 92) break; } return r; });
+const CUM = []; LINES.reduce((a, l, i) => CUM[i] = a + l.trim().length + 2, 0);
+const TOK = /(\/\/.*$|\/\*.*?\*\/)|('[^']*'?|`[^`]*`?)|\b(const|let|function|return|for|if|else|of|while|continue|break|true|false)\b|\b(\d*\.?\d+)\b|\b([A-Za-z_]\w*)(?=\()/g, COL = ['#5f6672', '#c3e88d', '#82aaff', '#f7a07c', '#ffcf8f'];
+function drawCode(t, a) {
+  ox.fillStyle = '#000'; ox.fillRect(0, 1500, 1080, 420); if (a <= 0) return;
+  const n = t * 80; let li = CUM.findIndex(c => c > n); if (li < 0) li = LINES.length - 1;
+  const L = LINES[li], ind = L.length - L.trimStart().length, ch = ind + Math.max(0, Math.floor(n - (CUM[li - 1] || 0)));
+  ox.font = '17.5px "JetBrains Mono"'; ox.textBaseline = 'alphabetic'; const cw = ox.measureText('M').width;
+  for (let r = 0; r < 14; r++) {
+    const i = li - r; if (i < 0) break; const y = 1880 - r * 27, s = r ? LINES[i] : L.slice(0, ch);
+    ox.globalAlpha = a * .9 * clamp((14 - r) / 6, 0, 1);
+    ox.fillStyle = '#4b4b57'; ox.fillText(String(i + 1), 28, y);
+    ox.fillStyle = '#d4d4dc'; ox.fillText(s, 84, y);
+    for (const m of s.matchAll(TOK)) { const x = 84 + m.index * cw; ox.fillStyle = '#000'; ox.fillRect(x, y - 18, m[0].length * cw, 24); ox.fillStyle = COL[[1, 2, 3, 4, 5].findIndex(q => m[q] !== undefined)]; ox.fillText(m[0], x, y); }
+    if (!r && t % 1 < .5) { ox.fillStyle = '#ececf2'; ox.fillRect(84 + s.length * cw, y - 16, cw, 21); }
+  }
+  ox.globalAlpha = 1;
+}
+buildMoonMap(); NEB = makeNebula(W + 40, H + 40);
+let done = 0;
+window.renderFrame = async (i, fps, bpm, beats, start) => {
+  await document.fonts.load('17.5px "JetBrains Mono"');
+  const bar = 60 / bpm * beats, b = q => q / fps / bar;
+  while (done < i) { drawScene(done / fps, b(done), beats, 1 / fps, false); done++; }
+  drawScene(i / fps, b(i), beats, 1 / fps); done = i + 1;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texS); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S);
+  gl.uniform2f(U.uRes, 1080, 1500); gl.uniform2f(U.uGrid, COLS, ROWS); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  ox.drawImage(art, 0, 0); drawCode(i / fps, smooth(.2, 1, b(i)) * (1 - smooth(BARS - .9, BARS - .1, b(i))));
+  return out.toDataURL('image/jpeg', .96).slice(23);
+};
+</script>

@@ -13,7 +13,7 @@ R.setSize(W, H); R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE
 const scene = new THREE.Scene(), DIST = 42, cam = new THREE.PerspectiveCamera(2 * Math.atan(8.89 / DIST) * 180 / Math.PI, W / H, 5, 200);
 const load = f => new THREE.TextureLoader().loadAsync('doku/' + f).then(t => { t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return t; });
 const [tMoon, tH, tEarth, tCloud] = await Promise.all(['ay.jpg', 'ay-yukseklik.jpg', 'dunya.jpg', 'bulut.png'].map(load));
-const U = { uSun: { value: new V3() }, uAmb: { value: .1 }, uT: { value: 0 } };
+const U = { uSun: { value: new V3() }, uAmb: { value: .1 }, uT: { value: 0 }, uFC: { value: new V3() }, uFD: { value: new V3(0, 1, 0) } };
 const mat = (o, u = {}) => new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...u } });
 
 /* gökyüzünü bir kez pişir */
@@ -27,7 +27,7 @@ sky.position.z = SKYZ; sky.renderOrder = -10; scene.add(sky);
 /* güneş */
 const sun = new THREE.Mesh(new THREE.SphereGeometry(RS, 96, 64), mat({ vertexShader: 'varying vec3 vO,vN,vV;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=mat3(modelMatrix)*normal;vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: G.SUN_F }));
 const uE = { value: 0 }, uRot = { value: 0 };
-const cor = new THREE.Mesh(new THREE.PlaneGeometry(RS * 10, RS * 10), mat({ vertexShader: `varying vec2 vP;void main(){vP=position.xy/${RS.toFixed(2)};gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: G.COR_F, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }, { uE, uRot }));
+const cor = new THREE.Mesh(new THREE.PlaneGeometry(RS * 10, RS * 10), mat({ vertexShader: `varying vec2 vP;void main(){vP=position.xy/${RS.toFixed(2)};gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: G.COR_F, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }, { uE, uRot, uG: { value: 1 } }));
 scene.add(sun, cor);
 
 /* ay */

@@ -8,7 +8,8 @@ const mat3 RT=mat3(.00,.80,.60,-.80,.36,-.48,-.60,-.48,.64);
 float fbm(vec3 p,int o){float s=0.,a=.5;for(int i=0;i<o;i++){s+=a*vn(p);p=RT*p*2.03+11.3;a*=.5;}return s;}
 float rid(vec3 p,int o){float s=0.,a=.5;for(int i=0;i<o;i++){s+=a*(1.-abs(2.*vn(p)-1.));p=RT*p*2.07+7.1;a*=.5;}return s;}`;
 export const LIGHT = `
-uniform vec3 uSun; uniform float uAmb;
+uniform vec3 uSun,uFC,uFD; uniform float uAmb;
+vec3 fillL(vec3 n){return uFC*pow(clamp(dot(n,uFD)*.6+.4,0.,1.),1.6);} /* mekânın ışığı */
 vec3 sunL(vec3 p,out vec3 l){vec3 d=uSun-p;float r=length(d);l=d/r;return vec3(1.,.87,.7)*3.6/(1.+.018*r*r);}`;
 /* tek seferlik pişirilen gökyüzü: yıldız bulutları, toz şeritleri, H-alfa bölgeleri */
 export const SKY = `precision highp float;precision highp int;in vec2 vUv;out vec4 o;uniform vec2 uR;${NOISE}
@@ -47,7 +48,7 @@ void main(){vec3 p=normalize(vO);float mu=clamp(dot(normalize(vN),normalize(vV))
  float limb=.42+.58*pow(mu,.55);c*=limb;c+=vec3(1.5,.36,.05)*pow(1.-mu,4.)*.75;
  gl_FragColor=vec4(c*.74,1.);}`;
 /* taç küre: gerçek fotoğraflardaki gibi akış çizgileri ve plazma ilmekleri */
-export const COR_F = `precision highp int;varying vec2 vP;uniform float uT,uE,uRot;${NOISE}
+export const COR_F = `precision highp int;varying vec2 vP;uniform float uT,uE,uRot,uG;${NOISE}
 void main(){float r=length(vP);if(r<.93)discard;float a=atan(vP.y,vP.x)+uRot;vec2 d=vec2(cos(a),sin(a));float h=max(r-1.,0.);
  float s1=fbm(vec3(d*2.1,uT*.018),4),s2=fbm(vec3(d*9.,r*.35-uT*.03),5),s3=rid(vec3(d*22.,r*.25+uT*.02),3);
  float len=.55+2.3*smoothstep(.32,.72,s1);
@@ -59,7 +60,7 @@ void main(){float r=length(vP);if(r<.93)discard;float a=atan(vP.y,vP.x)+uRot;vec
  float arch=fbm(vec3(d*13.,h*15.-uT*.10),4);
  c+=vec3(1.7,.27,.07)*pr*smoothstep(.38,.72,arch)*exp(-h*24.)*1.5;
  c+=mix(vec3(1.3,.34,.06),vec3(1.5,.30,.22),uE)*exp(-h*60.)*mix(.5,.7,uE);
- c*=1.-smoothstep(3.6,5.,r);gl_FragColor=vec4(c,1.);}`;
+ c*=1.-smoothstep(3.6,5.,r);gl_FragColor=vec4(c*uG,1.);}`;
 export const MOON_F = `varying vec2 vU;varying vec3 vO,vW,vN,vT,vB;uniform sampler2D tC,tH;uniform vec3 uHat;${LIGHT}
 void main(){vec2 e=vec2(1.3/1024.,1.3/512.);float cs=max(sqrt(1.-vO.y*vO.y),.15);
  float hx=texture2D(tH,vU+vec2(e.x,0)).r-texture2D(tH,vU-vec2(e.x,0)).r,hy=texture2D(tH,vU+vec2(0,e.y)).r-texture2D(tH,vU-vec2(0,e.y)).r;
@@ -68,7 +69,7 @@ void main(){vec2 e=vec2(1.3/1024.,1.3/512.);float cs=max(sqrt(1.-vO.y*vO.y),.15)
  vec3 l,V=normalize(cameraPosition-vW);vec3 L=sunL(vW,l);float n0=dot(N0,l),nl=max(dot(N,l),0.)*smoothstep(-.10,.14,n0),nv=max(dot(N,V),.06);
  float ls=nl/(nl+nv)*1.25+.38*nl; /* Lommel-Seeliger */
  float a=dot(normalize(vO),uHat),ao=1.-.72*smoothstep(.52,.80,a);
- vec3 col=c*L*ls*.62*ao+c*vec3(.30,.40,.62)*uAmb*(.35+.65*nv)*ao;
+ vec3 col=c*L*ls*.62*ao+c*vec3(.30,.40,.62)*uAmb*(.35+.65*nv)*ao+c*fillL(N)*ao;
  gl_FragColor=vec4(col,1.);}`;
 export const FELT_F = `precision highp int;varying vec3 vW,vN;varying vec2 vU;${NOISE}${LIGHT}
 void main(){vec3 V=normalize(cameraPosition-vW),N=normalize(vN);if(!gl_FrontFacing)N=-N;
@@ -76,7 +77,7 @@ void main(){vec3 V=normalize(cameraPosition-vW),N=normalize(vN);if(!gl_FrontFaci
  vec3 l;vec3 L=sunL(vW,l);float nl=dot(N,l),d=pow(clamp(nl*.8+.2,0.,1.),1.35),nv=max(dot(N,V),0.);
  vec3 al=vec3(.50,.012,.018)*(.62+.42*fz);float rim=pow(1.-nv,3.);
  float ao=.35+.65*smoothstep(.02,.22,vU.y);
- vec3 c=al*L*d*.95*ao+vec3(.95,.20,.16)*L*rim*clamp(nl*.6+.4,0.,1.)*.20*ao+al*vec3(.62,.66,.95)*uAmb*(1.7+2.2*rim)*ao;
+ vec3 c=al*L*d*.95*ao+vec3(.95,.20,.16)*L*rim*clamp(nl*.6+.4,0.,1.)*.20*ao+al*vec3(.62,.66,.95)*uAmb*(1.7+2.2*rim)*ao+al*fillL(N)*1.6*ao;
  gl_FragColor=vec4(c,1.);}`;
 /* kürk: her tel ayrı bir geometri */
 export const FUR_V = `attribute vec4 aR;attribute vec3 aS;uniform vec3 uPom;uniform float uPomR,uR,uT;varying vec3 vW,vN;varying float vH,vS;
@@ -91,4 +92,4 @@ export const FUR_F = `varying vec3 vW,vN;varying float vH,vS;${LIGHT}
 void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vW),l;vec3 L=sunL(vW,l);float nl=dot(N,l),d=pow(clamp(nl*.68+.32,0.,1.),1.5);
  float ao=mix(.30,1.,smoothstep(0.,.8,vH));float back=pow(max(dot(-V,l),0.),3.)*vH*.5*smoothstep(-.6,.2,nl+.5);
  vec3 al=mix(vec3(.80,.78,.76),vec3(.97,.96,.95),vS);
- vec3 c=al*L*(d*.42+back)*ao+al*vec3(.45,.55,.85)*uAmb*1.05*ao*(.6+.4*max(dot(N,V),0.));gl_FragColor=vec4(c,1.);}`;
+ vec3 c=al*L*(d*.42+back)*ao+al*vec3(.45,.55,.85)*uAmb*1.05*ao*(.6+.4*max(dot(N,V),0.))+al*fillL(N)*.55*ao;gl_FragColor=vec4(c,1.);}`;

@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { RS, RM, TAU, clamp, lerp, ease, bump, heart } from './koreografi.js';
 import * as G from './glsl.js';
 import { MEKAN, KARADELIK } from './mekan.js';
-const W = 1080, H = 1920, Q = new URLSearchParams(location.search);
+const W = 1080, H = 1920, Q = new URLSearchParams(location.search), IG = Q.get('insta') ? 1 : 0; /* IG: Instagram sıkıştırmasında patlamayan yumuşak parlaklar */
 const V3 = THREE.Vector3, rnd = (s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(2027);
 const R = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 R.setSize(W, H); R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; document.body.append(R.domElement);
@@ -35,7 +35,7 @@ const uSky = { t: { value: null }, uO: { value: new THREE.Vector2() }, uK: { val
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: uSky, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;uniform sampler2D t;uniform vec2 uO;uniform float uK,uDim,uRo;void main(){vec2 p=(v-.5)*vec2(.5625,1.);p=mat2(cos(uRo),-sin(uRo),sin(uRo),cos(uRo))*p;gl_FragColor=vec4(texture2D(t,p/vec2(.5625,1.)/uK+.5+uO).rgb*uDim,1.);}' }));
 sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
 /* güneş */
-const sun = new THREE.Mesh(new THREE.SphereGeometry(RS, 96, 64), mat({ vertexShader: 'varying vec3 vO,vN,vV;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=mat3(modelMatrix)*normal;vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: G.SUN_F }));
+const sun = new THREE.Mesh(new THREE.SphereGeometry(RS, 96, 64), mat({ vertexShader: 'varying vec3 vO,vN,vV;void main(){vO=position;vec4 w=modelMatrix*vec4(position,1.);vN=mat3(modelMatrix)*normal;vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: IG ? G.SUN_F.replace('c*.74', 'min(c*.60,vec3(.98,.70,.36))') : G.SUN_F }));
 const uE = { value: 0 }, uRot = { value: 0 };
 const cor = new THREE.Mesh(new THREE.PlaneGeometry(RS * 10, RS * 10), mat({ vertexShader: `varying vec2 vP;void main(){vP=position.xy/${RS.toFixed(2)};gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: G.COR_F, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }, { uE, uRot, uG: { value: 1 } }));
 scene.add(sun, cor);
@@ -123,8 +123,8 @@ const YAZI = SOZ.map(([w, st, ad, a, b, x, y, h, z]) => {
   g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 34; g.shadowOffsetX = 8; g.shadowOffsetY = 12; g.fillStyle = '#000'; g.fillText(w, pad, 400); g.shadowColor = 'transparent';
   if (gold) { const d = g.createLinearGradient(0, 170, 0, 440); [[0, '#ffe9c0'], [.28, '#f9b552'], [.52, '#b8641c'], [.60, '#ffd596'], [.80, '#e88f30'], [1, '#93480f']].forEach(q => d.addColorStop(...q)); g.fillStyle = d; } else g.fillStyle = '#fff'; g.fillText(w, pad, 400);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter;
-  const s = h / 620 * 1.25, m = new THREE.Mesh(new THREE.PlaneGeometry(c.width * s, 620 * s), new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uP: { value: 0 }, uO: { value: 1 }, uG: { value: gold ? 1.2 : 1.35 }, uK: { value: new V3(...(gold ? [1, .52, .16] : [.85, .92, 1])) } }, transparent: true, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 v;uniform sampler2D t;uniform float uP,uO,uG;uniform vec3 uK;void main(){float a=smoothstep(0.,.45,uP*1.45-v.x);float b=(1.-a)*5.;vec4 c=texture2D(t,v,b);float h=texture2D(t,v,5.4).a*.55+texture2D(t,v,6.4).a*.45;vec2 ed=smoothstep(vec2(0.),vec2(.16,.34),v)*smoothstep(vec2(0.),vec2(.16,.34),1.-v);h*=ed.x*ed.y;float l=max(max(c.r,c.g),c.b);vec3 k=pow(c.rgb,vec3(1.9))*uG*(1.+1.4*(1.-a));gl_FragColor=vec4((k+uK*h*.07*(1.+2.*(1.-uP)))*a*uO,max(c.a*(l>.02?1.:.8),0.)*a*uO);}`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+  const s = h / 620 * 1.25, m = new THREE.Mesh(new THREE.PlaneGeometry(c.width * s, 620 * s), new THREE.ShaderMaterial({ uniforms: { t: { value: t }, uP: { value: 0 }, uO: { value: 1 }, uG: { value: IG ? (gold ? .95 : .80) : gold ? 1.2 : 1.35 }, uK: { value: new V3(...(gold ? [1, .52, .16] : [.85, .92, 1])) } }, transparent: true, depthWrite: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 v;uniform sampler2D t;uniform float uP,uO,uG;uniform vec3 uK;void main(){float a=smoothstep(0.,.45,uP*1.45-v.x);float b=(1.-a)*5.;vec4 c=texture2D(t,v,b);float h=texture2D(t,v,5.4).a*.55+texture2D(t,v,6.4).a*.45;vec2 ed=smoothstep(vec2(0.),vec2(.16,.34),v)*smoothstep(vec2(0.),vec2(.16,.34),1.-v);h*=ed.x*ed.y;float l=max(max(c.r,c.g),c.b);vec3 k=pow(c.rgb,vec3(1.9))*uG*(1.+1.4*(1.-a));gl_FragColor=vec4((k+uK*h*${IG ? '.034' : '.07'}*(1.+2.*(1.-uP)))*a*uO,max(c.a*(l>.02?1.:.8),0.)*a*uO);}`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
   m.renderOrder = 5; scene.add(m); return { m, ad, a, b, x, y, z }; });
 function yazilar(t, S, pl) { for (const o of YAZI) { const u = o.m.material.uniforms, on = S.ad === o.ad && t >= o.a; o.m.visible = on; if (!on) continue; const p = seg(t, o.a, o.a + .34), q = 1 - (1 - p) ** 3, out = 1 - ease(o.b, o.b + .16, t); u.uP.value = q; u.uO.value = out; if (out <= 0) o.m.visible = false;
   o.m.position.set(o.x + .02 * Math.sin(t * 1.7 + o.x), o.y - .35 * (1 - q) + .03 * (t - o.a), o.z + .5 * (t - o.a)); o.m.scale.setScalar(1 + .10 * (1 - q) + .015 * pl); o.m.rotation.z = .035; } }
@@ -140,7 +140,7 @@ const fin = new ShaderPass(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { va
  vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
  void main(){vec2 p=v;vec3 c;if(uM>0.){float x=(v.x-uC.x)*.5625;float w=mix(.55,.018,sqrt(uM));float k=exp(-x*x/(w*w));/* erime: her şey dikey bir ışığa çekilir */
    float sx=mix(1.,1.+7.*uM,smoothstep(0.,1.,uM));p.x=uC.x+(v.x-uC.x)*sx;p.y=uC.y+(v.y-uC.y)/(1.+uM*uM*70.*(.15+.85*k));c=vec3(0.);float j=h31(ivec3(gl_FragCoord.xy,7));for(int i=0;i<12;i++){float t=(float(i)+j)/12.-.5;vec2 q=p+vec2(0.,t*.10*uM);c+=texture2D(tDiffuse,1.-abs(1.-mod(q,2.))).rgb;}c/=12.;c*=mix(1.,k,smoothstep(0.,.5,uM));c+=vec3(1.,.80,.62)*uB*exp(-abs(x)/.0035)*3.+vec3(1.,.45,.22)*uB*exp(-abs(x)/.035)*.8;}
- else c=texture2D(tDiffuse,p).rgb;c*=uX;vec2 q=(v-.5)*vec2(.8,1.);c*=1.-.6*dot(q,q)*1.6;c=aces(c);c=pow(c,vec3(1./2.2));c+=(h31(ivec3(gl_FragCoord.xy,int(uN)))-.5)*.014;gl_FragColor=vec4(c*uF,1.);}` })); comp.addPass(fin);
+ else c=texture2D(tDiffuse,p).rgb;c*=uX;vec2 q=(v-.5)*vec2(.8,1.);c*=1.-.6*dot(q,q)*1.6;c=aces(c);c=pow(c,vec3(1./2.2));${IG ? 'float mx=max(c.r,max(c.g,c.b));if(mx>.70)c*=(.70+.20*(1.-exp(-(mx-.70)/.20)))/mx;' : ''}c+=(h31(ivec3(gl_FragCoord.xy,int(uN)))-.5)*${IG ? '.006' : '.014'};gl_FragColor=vec4(c*uF,1.);}` })); comp.addPass(fin);
 
 /* ---------- kurgu ---------- */
 const P = (x, y, z = 0, roll = 0, pitch = 0, yaw = 0) => ({ x, y, z, roll, pitch, yaw });
@@ -190,7 +190,7 @@ function render(t, n, fps) {
   /* ışık */
   const ecl = S.ad === 'tutulma', drop = io(12.22, 12.34, t), fall = Math.exp(-Math.max(0, t - 12.31) * 1.7) * drop;
   sun.rotation.set(.12, t * .10, .13); cor.position.copy(sun.position); uRot.value = t * .012 + i; cor.quaternion.copy(cam.quaternion); cor.visible = true;
-  uE.value = ecl ? 1 : 0; cor.material.uniforms.uG.value = ecl ? .035 + .16 * io(11.3, 12.2, t) + drop * (.86 + .55 * fall) : 1 + .12 * pl;
+  uE.value = ecl ? 1 : 0; cor.material.uniforms.uG.value = (IG && ecl ? .62 : 1) * (ecl ? .035 + .16 * io(11.3, 12.2, t) + drop * (.86 + .55 * fall) : 1 + .12 * pl);
   U.uSun.value.copy(sun.position).add(ecl ? new V3(0, 0, 0) : new V3(0, .3, Math.max(3.1, moon.position.z - sun.position.z + 2.6)));
   U.uAmb.value = ecl ? .05 + .10 * io(11.2, 12.2, t) + .14 * drop : .12; U.uFC.value.set(...S.fC).multiplyScalar(.55); U.uFD.value.set(...S.fD).normalize();
   if (ecl) { uSky.uDim.value = .10 + .25 * io(11.2, 12.2, t) + .65 * drop; sun.visible = cor.visible = t > 11.3; } else sun.visible = true;
@@ -205,12 +205,12 @@ function render(t, n, fps) {
   dG.setDrawRange(0, c); for (const a of ['position', 'aC', 'aS']) dG.attributes[a].needsUpdate = true;
   yazilar(t, S, pl);
   /* patlama anındaki elmas yüzük */
-  const dr = ecl ? Math.exp(-(((t - 12.31) / .085) ** 2)) * 1.0 + .25 * fall * (t > 12.31 ? 1 : 0) : 0; ring.visible = dr > .01; ring.material.uniforms.uA.value = dr * .42; ring.position.set(1.25, sun.position.y + .95, 14).multiply(new V3((cam.position.z - 14) / cam.position.z, (cam.position.z - 14) / cam.position.z, 1)); ring.quaternion.copy(cam.quaternion);
+  const dr = ecl ? Math.exp(-(((t - 12.31) / .085) ** 2)) * 1.0 + .25 * fall * (t > 12.31 ? 1 : 0) : 0; ring.visible = dr > .01; ring.material.uniforms.uA.value = dr * (IG ? .2 : .42); ring.position.set(1.25, sun.position.y + .95, 14).multiply(new V3((cam.position.z - 14) / cam.position.z, (cam.position.z - 14) / cam.position.z, 1)); ring.quaternion.copy(cam.quaternion);
   /* kamera hızından bulanıklık (180° örtücü) */
   const h = .5 / fps, a = rig(t - h / 2, i), b = rig(t + h / 2, i), B = blur.uniforms, sh = 1.15; B.uV.value.set((b.x - a.x) * 1.2 * sh, (b.y - a.y) * 1.07 * sh); B.uS.value = -(Math.pow(2.6, b.z) / Math.pow(2.6, a.z) - 1) * sh; B.uA.value = (b.r - a.r) * sh; B.uN.value = n % 61;
   /* kara deliğin içine erime */
   const me = io(10.18, 11.02, t), F = fin.uniforms; F.uM.value = S.ad === 'karadelik' && t > 10.18 ? Math.max(me, .0001) : 0; F.uB.value = bump(10.45, 11.14, t) * 1.2; F.uC.value.set(.5, lerp(.42, .5, me)); F.uX.value = 1 + .05 * pl * (ecl ? 0 : 1); F.uN.value = n % 61;
-  F.uF.value = seg(t, -.1, .16) * (S.ad === 'karadelik' ? 1 - seg(t, 11.0, 11.11) : 1) * (1 - io(14.35, 15.05, t)); bloom.strength = (S.ad === 'karadelik' ? .24 : .40) + (ecl ? .12 * fall - .12 : .05 * pl); comp.render();
+  F.uF.value = seg(t, -.1, .16) * (S.ad === 'karadelik' ? 1 - seg(t, 11.0, 11.11) : 1) * (1 - io(14.35, 15.05, t)); bloom.strength = (IG ? .55 : 1) * ((S.ad === 'karadelik' ? .24 : .40) + (ecl ? .12 * fall - .12 : .05 * pl)); comp.render();
 }
 window.kare = async (i, fps) => {
   while (done <= i) { const t = done / fps, s = place(t); if (s !== last) { nd = null; last = s; } simHat(1 / fps); done++; }
